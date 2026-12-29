@@ -8,7 +8,6 @@ import { useAuth } from "@/hooks/use-auth";
 import { useTheme } from "@/hooks/use-theme";
 import { openRoute } from "@/utils/open-route";
 import { Formik } from "formik";
-import { StyleSheet } from "react-native";
 import { otpSchema } from "../../../schemas/auth.schema";
 import { useAppSelector } from "../../../stores/hooks";
 
@@ -104,7 +103,3 @@ export default function VerifyOtp() {
     </ThemedView>
   );
 }
-
-const styles = StyleSheet.create({
-  btn: { borderRadius: 25, padding: 12 },
-});

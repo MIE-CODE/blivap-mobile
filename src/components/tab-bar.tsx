@@ -2,6 +2,7 @@ import HomeIcon from "@/assets/icons/home.svg";
 import WalletIcon from "@/assets/icons/wallet.svg";
 import { Colors, Fonts } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
+import { shadowStyle } from "@/utils/shadow";
 import { Feather } from "@expo/vector-icons";
 import { BottomTabBarProps } from "expo-router/build/react-navigation/bottom-tabs";
 import { Platform, Pressable, StyleSheet, Text } from "react-native";
@@ -19,7 +20,14 @@ export const TabBar = (props: BottomTabBarProps) => {
       style={[
         styles.container,
         Platform.OS === "android" && styles.androidLift,
-        { shadowColor: theme.text, backgroundColor: theme.background },
+        {
+          backgroundColor: theme.background,
+          ...shadowStyle({
+            color: theme.text,
+            opacity: 0.15,
+            radius: 4,
+          }),
+        },
       ]}
     >
       <Pressable
@@ -100,9 +108,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 20,
     alignItems: "center",
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
     elevation: 2,
   },
   androidLift: {

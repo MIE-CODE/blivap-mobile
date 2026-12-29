@@ -6,9 +6,10 @@ import { DonorsEmptyState } from "@/components/ui/donors/donors-empty-state";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { useDonors } from "@/hooks/use-donors";
+import { useTheme } from "@/hooks/use-theme";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { ScrollView } from "react-native";
+import { ActivityIndicator, FlatList } from "react-native";
 
 const BLOOD_TYPE_OPTIONS = [
   { label: "All types", value: "" },
@@ -34,13 +35,16 @@ const LOCATION_OPTIONS = [
 
 export default function Donors() {
   const router = useRouter();
+  const theme = useTheme();
   const [bloodType, setBloodType] = useState<string | null>("");
   const [location, setLocation] = useState<string | null>("");
-  const { loading, donors } = useDonors({
+  const { loading, loadingMore, donors, loadMore } = useDonors({
     bloodType: bloodType || undefined,
     search: location || undefined,
     syncStore: false,
   });
+  const rows = loading ? [] : (donors ?? []);
+
   return (
     <ThemedView safe style={{ flex: 1, paddingHorizontal: 0 }}>
       <ThemedView
@@ -81,29 +85,48 @@ export default function Donors() {
         />
       </ThemedView>
       <Spacer height={5} />
-      <ScrollView
+      <FlatList
+        style={{ flex: 1 }}
+        data={rows}
+        keyExtractor={(donor) => donor.id}
+        renderItem={({ item }) => <DonorCard data={item} />}
+        onEndReached={() => void loadMore()}
+        onEndReachedThreshold={0.4}
+        showsVerticalScrollIndicator={false}
         contentContainerStyle={{
           gap: 10,
           paddingHorizontal: 20,
           paddingTop: 10,
+          paddingBottom: 24,
+          flexGrow: rows.length ? undefined : 1,
         }}
-        showsVerticalScrollIndicator={false}
-      >
-        {loading ? (
-          [...Array(4)].map((_, index) => <DonorCard key={index} skeleton />)
-        ) : !donors?.length ? (
-          <DonorsEmptyState
-            title={bloodType || location ? "No donors found" : "No donors yet"}
-            message={
-              bloodType || location
-                ? "Try another blood type or location."
-                : "People who finish donor registration will show up here."
-            }
-          />
-        ) : (
-          donors?.map((donor) => <DonorCard key={donor.id} data={donor} />)
-        )}
-      </ScrollView>
+        ListEmptyComponent={
+          loading ? (
+            <>
+              {[...Array(4)].map((_, index) => (
+                <DonorCard key={index} skeleton />
+              ))}
+            </>
+          ) : (
+            <DonorsEmptyState
+              title={bloodType || location ? "No donors found" : "No donors yet"}
+              message={
+                bloodType || location
+                  ? "Try another blood type or location."
+                  : "People who finish donor registration will show up here."
+              }
+            />
+          )
+        }
+        ListFooterComponent={
+          loadingMore ? (
+            <ActivityIndicator
+              color={theme.primary}
+              style={{ marginVertical: 16 }}
+            />
+          ) : null
+        }
+      />
     </ThemedView>
   );
 }

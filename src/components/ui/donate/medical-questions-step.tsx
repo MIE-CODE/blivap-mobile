@@ -6,6 +6,7 @@ import { MedicalQuestionRow } from "@/components/ui/donate/medical-question-row"
 import { YesNoAnswer } from "@/components/ui/donate/yes-no-radio-group";
 import { Fonts } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
+import { shadowStyle } from "@/utils/shadow";
 import { useEffect, useMemo } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet } from "react-native";
 import { ScreeningQuestion } from "../../../../services/questionnaire.service";
@@ -45,8 +46,7 @@ export function MedicalQuestionsStep({
     >
       <ThemedText style={styles.heading}>Medical questions</ThemedText>
       <ThemedText style={[styles.intro, { color: theme.textSecondary }]}>
-        Before you can become a blood donor, we'll ask you a few medical
-        questions to ensure it's safe for you and the recipient.
+        {"Before you can become a blood donor, we'll ask you a few medical questions to ensure it's safe for you and the recipient."}
       </ThemedText>
 
       <Spacer height={16} />
@@ -59,7 +59,15 @@ export function MedicalQuestionsStep({
         <ThemedView
           style={[
             styles.questionnaireCard,
-            { backgroundColor: theme.card, shadowColor: theme.shadow },
+            {
+              backgroundColor: theme.card,
+              ...shadowStyle({
+                color: theme.shadow,
+                offsetY: 1,
+                opacity: 0.06,
+                radius: 4,
+              }),
+            },
           ]}
         >
           <ThemedText style={styles.cardTitle}>
@@ -107,9 +115,6 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     borderRadius: 14,
     padding: 16,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
     elevation: 2,
   },
   cardTitle: {

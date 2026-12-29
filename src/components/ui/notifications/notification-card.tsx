@@ -4,6 +4,7 @@ import { ThemedView } from "@/components/themed-view";
 import { Fonts } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { copyToClipboard } from "@/utils/clipboard";
+import { shadowStyle } from "@/utils/shadow";
 import { Feather } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet } from "react-native";
@@ -140,7 +141,12 @@ export const NotificationCard = ({
           styles.card,
           {
             backgroundColor: theme.card,
-            shadowColor: theme.shadow,
+            ...shadowStyle({
+              color: theme.shadow,
+              offsetY: 1,
+              opacity: 0.08,
+              radius: 4,
+            }),
             borderColor: unread ? theme.primary : theme.hairline,
             borderWidth: 1,
           },
@@ -264,10 +270,7 @@ const styles = StyleSheet.create({
     gap: 12,
     padding: 14,
     borderRadius: 12,
-    shadowOffset: { height: 1, width: 0 },
-    shadowOpacity: 0.08,
     elevation: 2,
-    shadowRadius: 4,
   },
   iconCircle: {
     width: 44,

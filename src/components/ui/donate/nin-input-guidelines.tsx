@@ -35,7 +35,7 @@ export function NinInputGuidelines() {
 
       <ThemedView style={styles.column}>
         <ThemedText style={[styles.heading, { color: theme.status.danger }]}>
-          Don't
+          {"Don't"}
         </ThemedText>
         {DONT_GUIDELINES.map((item) => (
           <ThemedView key={item} style={styles.bulletRow}>

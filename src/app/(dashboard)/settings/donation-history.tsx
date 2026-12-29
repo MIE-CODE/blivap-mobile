@@ -6,7 +6,8 @@ import { SettingsSectionLabel } from "@/components/ui/settings/settings-section-
 import { Fonts } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { AppBooking, formatWhen, parseBookings } from "@/utils/bookings";
-import { useCallback, useEffect, useState } from "react";
+import { shadowStyle } from "@/utils/shadow";
+import { useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet } from "react-native";
 import Toast from "react-native-toast-message";
 import { $api } from "../../../../services/api-client";
@@ -17,30 +18,33 @@ export default function DonationHistory() {
   const [bookings, setBookings] = useState<AppBooking[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const load = useCallback(async () => {
-    try {
-      setLoading(true);
-      const [received, sent] = await Promise.all([
-        $api.bookings.received(),
-        $api.bookings.sent(),
-      ]);
-      const rows = [...parseBookings(received), ...parseBookings(sent)]
-        .filter((booking) => booking.status === "completed")
-        .sort((a, b) => b.scheduledAt.localeCompare(a.scheduledAt));
-      setBookings(rows);
-    } catch (error) {
-      Toast.show({
-        type: "error",
-        text1: getErrorMessage(error, "Could not load donation history"),
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    void load();
-  }, [load]);
+    let cancelled = false;
+
+    void $api.bookings
+      .listAll({ filter: "completed" })
+      .then((response) => {
+        if (cancelled) return;
+        const rows = parseBookings(response).sort((a, b) =>
+          b.scheduledAt.localeCompare(a.scheduledAt),
+        );
+        setBookings(rows);
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        Toast.show({
+          type: "error",
+          text1: getErrorMessage(error, "Could not load donation history"),
+        });
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
     <SettingsScreenLayout title="Donation History">
@@ -73,7 +77,15 @@ export default function DonationHistory() {
               key={item.id}
               style={[
                 styles.timelineCard,
-                { backgroundColor: theme.card, shadowColor: theme.shadow },
+                {
+                  backgroundColor: theme.card,
+                  ...shadowStyle({
+                    color: theme.shadow,
+                    offsetY: 1,
+                    opacity: 0.06,
+                    radius: 4,
+                  }),
+                },
               ]}
             >
               <ThemedView style={styles.timelineHeader}>
@@ -166,10 +178,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 16,
     gap: 10,
-    shadowOffset: { height: 1, width: 0 },
-    shadowOpacity: 0.06,
     elevation: 2,
-    shadowRadius: 4,
   },
   timelineHeader: {
     flexDirection: "row",

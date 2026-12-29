@@ -2,6 +2,8 @@ import Constants from "expo-constants";
 import * as Device from "expo-device";
 import { Platform } from "react-native";
 
+const PRODUCTION_API_URL = "https://api.blivap.com";
+
 function isLocalHost(url: string) {
   return url.includes("://localhost") || url.includes("://127.0.0.1");
 }
@@ -20,9 +22,18 @@ function packagerHost() {
 }
 
 function apiUrlForDevice(url: string | undefined) {
+  const deviceUrl = process.env.EXPO_PUBLIC_DEVICE_API_URL;
+  const candidate = deviceUrl || url;
+
+  // TestFlight / App Store builds must not call a developer machine.
+  if (!__DEV__) {
+    if (!candidate || isLocalHost(candidate)) return PRODUCTION_API_URL;
+    return candidate;
+  }
+
   // Simulator, emulator, and physical phones share the hosted dev API when set.
-  if (process.env.EXPO_PUBLIC_DEVICE_API_URL) {
-    return process.env.EXPO_PUBLIC_DEVICE_API_URL;
+  if (deviceUrl) {
+    return deviceUrl;
   }
 
   if (!url || !isLocalHost(url)) return url;
@@ -38,8 +49,11 @@ function apiUrlForDevice(url: string | undefined) {
 }
 
 export const config = {
-  apiUrl: apiUrlForDevice(process.env.EXPO_PUBLIC_API_URL),
-  env: process.env.EXPO_PUBLIC_APP_ENV,
+  apiUrl:
+    apiUrlForDevice(process.env.EXPO_PUBLIC_API_URL) ||
+    (!__DEV__ ? PRODUCTION_API_URL : undefined),
+  env:
+    process.env.EXPO_PUBLIC_APP_ENV || (!__DEV__ ? "production" : undefined),
 } as const;
 
 for (const key of Object.keys(config)) {

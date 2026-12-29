@@ -272,9 +272,9 @@ function SlideToGetStartedButton({
       isDragging.value = true;
       cancelAnimation(hintNudgeX);
       cancelAnimation(hintWobble);
-      hintNudgeX.value = 0;
-      hintWobble.value = 0;
-      startX.value = translateX.value;
+      hintNudgeX.set(0);
+      hintWobble.set(0);
+      startX.set(translateX.value);
     })
     .onUpdate((event) => {
       const next = startX.value + event.translationX;
@@ -413,7 +413,7 @@ function OnboardingScreen() {
         )}
       />
 
-      <View style={styles.overlay} pointerEvents="none" />
+      <View style={styles.overlay} />
 
       <ThemedView
         style={[
@@ -423,7 +423,6 @@ function OnboardingScreen() {
             paddingBottom: insets.bottom + 16,
           },
         ]}
-        pointerEvents="box-none"
       >
         <ThemedView style={styles.topRow}>
           <OnboardingPagination
@@ -476,12 +475,14 @@ const styles = StyleSheet.create({
   overlay: {
     ...StyleSheet.absoluteFill,
     backgroundColor: "rgba(0, 0, 0, 0.35)",
+    pointerEvents: "none",
   },
   content: {
     ...StyleSheet.absoluteFill,
     justifyContent: "space-between",
     backgroundColor: "transparent",
     paddingHorizontal: 20,
+    pointerEvents: "box-none",
   },
   topRow: {
     flexDirection: "row",

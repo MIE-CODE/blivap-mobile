@@ -41,6 +41,14 @@ const EMPTY_DRAFT: DonorRegistrationDraft = {
 
 const SLIDE_DURATION = 300;
 
+function eligibilityFromAnswer(body: unknown): string | null {
+  if (!body || typeof body !== "object") return null;
+  const data = (body as { data?: { eligibilityStatus?: unknown } }).data;
+  return typeof data?.eligibilityStatus === "string"
+    ? data.eligibilityStatus
+    : null;
+}
+
 export default function DonateBloodFlowScreen() {
   const { width: screenWidth } = useWindowDimensions();
   const contentWidth = screenWidth - 40;
@@ -132,24 +140,25 @@ export default function DonateBloodFlowScreen() {
     if (!questionnaireId || !canConfirm) return;
     try {
       setSubmitting(true);
-      await $api.questionnaire.answer(
+      const saved = await $api.questionnaire.answer(
         questionnaireId,
         questions.map((question) => ({
           questionId: question.id,
           answer: answers[question.id] === "yes" ? "YES" : "NO",
         })),
       );
-      await $api.donors.requestActivation({
-        areaLocation: {
-          country: draft.country.trim(),
-          state: draft.state.trim(),
-          city: draft.city.trim(),
-          area: draft.area.trim(),
-        },
-        donationType: "whole_blood",
+      const eligibilityStatus = eligibilityFromAnswer(saved);
+      if (eligibilityStatus === "eligible") {
+        Toast.show({ type: "success", text1: "You're a donor" });
+        router.replace("/home");
+        return;
+      }
+      Toast.show({
+        type: "info",
+        text1: "Your profile didn't pass the check",
+        text2: "Contact support if you want another chance",
       });
-      Toast.show({ type: "success", text1: "Donor profile submitted" });
-      router.replace("/home");
+      router.replace("/settings/help-support");
     } catch (error) {
       Toast.show({
         type: "error",

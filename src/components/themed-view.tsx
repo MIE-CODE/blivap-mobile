@@ -1,7 +1,6 @@
 import { View, type ScrollViewProps, type ViewProps } from "react-native";
 
 import { ThemeColor } from "@/constants/theme";
-import { useTheme } from "@/hooks/use-theme";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export type ThemedViewProps = ViewProps &
@@ -14,14 +13,12 @@ export type ThemedViewProps = ViewProps &
 
 export function ThemedView({
   style,
-  lightColor,
-  darkColor,
-  type,
+  lightColor: _lightColor,
+  darkColor: _darkColor,
+  type: _type,
   safe = false,
   ...otherProps
 }: ThemedViewProps) {
-  const theme = useTheme();
-
   const insets = useSafeAreaInsets();
   return safe ? (
     <View

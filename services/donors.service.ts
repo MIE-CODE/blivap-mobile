@@ -26,7 +26,7 @@ export default () => {
   return {
     async get(params: DonorListQuery = {}): Promise<IResponse<Donor[]>> {
       const query = new URLSearchParams();
-      if (params.page) query.set("page", String(params.page));
+      query.set("page", String(params.page ?? 1));
       if (params.limit) query.set("limit", String(params.limit));
       if (params.search) query.set("search", params.search);
       if (params.bloodType) query.set("bloodType", params.bloodType);

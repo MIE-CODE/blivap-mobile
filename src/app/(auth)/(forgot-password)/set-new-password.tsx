@@ -10,7 +10,7 @@ import { Formik } from "formik";
 import { StyleSheet } from "react-native";
 import { resetPasswordSchema } from "../../../../schemas/auth.schema";
 
-export default function setNewPassword() {
+export default function SetNewPassword() {
   const { loading, resetPassword } = useAuth();
   const router = useRouter();
   const { token: tokenParam } = useLocalSearchParams<{ token?: string }>();

@@ -9,6 +9,7 @@ import { ProfileStatCard } from "@/components/ui/profile/profile-stat-card";
 import { Fonts } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { openRoute } from "@/utils/open-route";
+import { shadowStyle } from "@/utils/shadow";
 import { useEffect, useState } from "react";
 import { Image, ScrollView, StyleSheet } from "react-native";
 import { ApiError } from "../../../services/fetcher";
@@ -139,7 +140,15 @@ export default function Profile() {
           <ThemedView
             style={[
               styles.settingsCard,
-              { backgroundColor: theme.card, shadowColor: theme.shadow },
+              {
+                backgroundColor: theme.card,
+                ...shadowStyle({
+                  color: theme.shadow,
+                  offsetY: 1,
+                  opacity: 0.08,
+                  radius: 4,
+                }),
+              },
             ]}
           >
             {SETTINGS_ITEMS.map((item, index) => (
@@ -225,9 +234,6 @@ const styles = StyleSheet.create({
     backgroundColor: "#ffffff",
     borderRadius: 16,
     overflow: "hidden",
-    shadowOffset: { height: 1, width: 0 },
-    shadowOpacity: 0.08,
     elevation: 2,
-    shadowRadius: 4,
   },
 });

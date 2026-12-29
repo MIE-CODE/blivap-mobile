@@ -2,6 +2,7 @@ import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { Fonts } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
+import { shadowStyle } from "@/utils/shadow";
 import { StyleSheet } from "react-native";
 
 type ProfileStatCardProps = {
@@ -19,7 +20,18 @@ export const ProfileStatCard = ({
 
   return (
     <ThemedView
-      style={[styles.card, { backgroundColor: theme.card, shadowColor: theme.shadow }]}
+      style={[
+        styles.card,
+        {
+          backgroundColor: theme.card,
+          ...shadowStyle({
+            color: theme.shadow,
+            offsetY: 1,
+            opacity: 0.08,
+            radius: 4,
+          }),
+        },
+      ]}
     >
       <ThemedText
         style={[
@@ -48,10 +60,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     alignItems: "center",
     gap: 4,
-    shadowOffset: { height: 1, width: 0 },
-    shadowOpacity: 0.08,
     elevation: 2,
-    shadowRadius: 4,
   },
   value: {
     fontFamily: Fonts.inter.bold,

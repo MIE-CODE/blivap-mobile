@@ -18,7 +18,7 @@ import {
 } from "@/utils/meetups";
 import { openRoute } from "@/utils/open-route";
 import { Feather } from "@expo/vector-icons";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Modal,
@@ -146,9 +146,46 @@ export function MeetupScreen({ bookingId }: MeetupScreenProps) {
   }, [bookingId]);
 
   useEffect(() => {
-    void loadSession();
-  }, [loadSession]);
+    let cancelled = false;
 
+    if (!bookingId) {
+      return;
+    }
+
+    void $api.meetups
+      .ensureSession(bookingId)
+      .then(async (ensured) => {
+        if (cancelled) return;
+        const parsedEnsure = parseMeetupEnsure(ensured);
+        if (!parsedEnsure?.sessionId) {
+          setError("Could not open the meetup for this booking.");
+          return;
+        }
+        const hint = parsedEnsure.myMeetingCode ?? parsedEnsure.meetingCode;
+        if (hint) setMeetingHint(hint);
+        const body = await $api.meetups.getSession(parsedEnsure.sessionId);
+        if (cancelled) return;
+        const parsed = parseMeetupSession(body);
+        if (!parsed) {
+          setError("Could not read the meetup session.");
+          return;
+        }
+        setSession(parsed);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setError(getErrorMessage(err, "Could not open the meetup. Try again."));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [bookingId]);
+
+  const missingBooking = !bookingId;
   const sessionId = session?.id;
   const sessionClosed = session ? meetupReadOnly(session) : true;
 
@@ -168,11 +205,8 @@ export function MeetupScreen({ bookingId }: MeetupScreenProps) {
     return () => clearInterval(timer);
   }, [sessionClosed, sessionId]);
 
-  const isRequester = useMemo(
-    () =>
-      session && user?.id ? meetupUserIsRequester(session, user.id) : null,
-    [session, user?.id],
-  );
+  const isRequester =
+    session && user?.id ? meetupUserIsRequester(session, user.id) : null;
   const readOnly = session ? meetupReadOnly(session) : false;
   const gateSatisfied = session ? meetupGateSatisfied(session) : false;
   const myCode = session
@@ -289,9 +323,9 @@ export function MeetupScreen({ bookingId }: MeetupScreenProps) {
           </Pressable>
         </Pressable>
       </Modal>
-      {loading ? (
+      {loading && !missingBooking ? (
         <ActivityIndicator color={theme.primary} style={{ marginTop: 32 }} />
-      ) : error || !session ? (
+      ) : error || missingBooking || !session ? (
         <ThemedView
           style={[
             styles.card,
@@ -299,7 +333,9 @@ export function MeetupScreen({ bookingId }: MeetupScreenProps) {
           ]}
         >
           <ThemedText style={styles.cardTitle}>
-            {error ?? "Could not load meetup."}
+            {missingBooking
+              ? "This meetup is missing a booking."
+              : (error ?? "Could not load meetup.")}
           </ThemedText>
           <Button onPress={() => void loadSession()}>Try again</Button>
         </ThemedView>

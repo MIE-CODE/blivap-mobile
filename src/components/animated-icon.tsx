@@ -173,7 +173,6 @@ export function AnimatedSplashOverlay() {
       hardwareAccelerated
     >
       <Animated.View
-        pointerEvents="none"
         style={[
           styles.splashOverlay,
           { width: screen.width, height: screen.height },
@@ -210,6 +209,7 @@ const styles = StyleSheet.create({
     backgroundColor: BRAND,
     alignItems: "center",
     justifyContent: "center",
+    pointerEvents: "none",
   },
   markWrap: {
     width: 260,

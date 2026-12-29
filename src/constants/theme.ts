@@ -7,7 +7,7 @@ import { Platform } from "react-native";
 
 // CSS is web-only; importing it on native can interfere with startup.
 if (Platform.OS === "web") {
-  require("@/global.css");
+  void import("@/global.css");
 }
 export const status = {
   success: "#3EB655",

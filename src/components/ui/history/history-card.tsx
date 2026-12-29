@@ -4,6 +4,7 @@ import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { Fonts } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
+import { shadowStyle } from "@/utils/shadow";
 import { StyleSheet } from "react-native";
 
 export const HistoryCard = () => {
@@ -12,19 +13,19 @@ export const HistoryCard = () => {
     <ThemedView
       style={{
         padding: 10,
-        shadowOpacity: 0.5,
         backgroundColor: theme.card,
-        shadowOffset: { width: 0, height: 0 },
         elevation: 4,
-        shadowRadius: 2,
         width: "100%",
         borderRadius: 10,
-        shadowColor: theme.shadow,
+        ...shadowStyle({
+          color: theme.shadow,
+          opacity: 0.5,
+          radius: 2,
+        }),
       }}
     >
       <ThemedView
         style={{
-          shadowColor: theme.text,
           backgroundColor: theme.card,
           flexDirection: "row",
           alignItems: "center",
@@ -175,12 +176,9 @@ const styles = StyleSheet.create({
     padding: 10,
     borderRadius: 10,
     backgroundColor: "#ffffff",
-    shadowOffset: { height: 0, width: 0 },
     gap: 11,
     alignItems: "center",
-    shadowOpacity: 0.15,
     elevation: 4,
-    shadowRadius: 4,
   },
   wIcon: {
     borderRadius: "50%",

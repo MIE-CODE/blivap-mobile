@@ -1,11 +1,15 @@
 import { asRecord, listFromResponse, pickString } from "./api-lists";
 import { parseWelfare, WelfareView } from "./welfare";
 
+export type BookingDirection = "incoming" | "outgoing";
+
 export type AppBooking = {
   id: string;
   status: string;
   scheduledAt: string;
   donorUserId: string;
+  requesterId: string;
+  direction?: BookingDirection;
   requesterName: string;
   requesterAvatar: string;
   donorName: string;
@@ -16,6 +20,19 @@ export type AppBooking = {
   meetingCode?: string;
   welfare?: WelfareView;
 };
+
+export function bookingDirection(
+  booking: Pick<AppBooking, "direction" | "donorUserId" | "requesterId">,
+  userId?: string | null,
+): BookingDirection | null {
+  if (booking.direction === "incoming" || booking.direction === "outgoing") {
+    return booking.direction;
+  }
+  if (!userId) return null;
+  if (booking.donorUserId === userId) return "incoming";
+  if (booking.requesterId === userId) return "outgoing";
+  return null;
+}
 
 export function bookingStatusLabel(status: string): string {
   switch (status) {
@@ -106,6 +123,7 @@ export function parseBookings(
     const rawStatus = pickString(record.status);
     const status = rawStatus ? normalizeBookingStatus(rawStatus) : "";
     const donorUserId = refId(record.donorUserId);
+    const requesterId = refId(record.requesterId);
     if (!id || !scheduledAt || !status || !donorUserId) return [];
     if (status === "awaiting_welfare_funding" && options?.hideUnfunded) {
       return [];
@@ -115,10 +133,16 @@ export function parseBookings(
     const donor = personFrom(record.donorUserId);
     const hospital = asRecord(record.hospitalId);
     const hospitalName =
+      pickString(record.hospitalName) ??
       pickString(hospital?.name) ??
       [pickString(hospital?.addressLine), pickString(hospital?.city)]
         .filter(Boolean)
         .join(", ");
+    const directionRaw = pickString(record.direction)?.toLowerCase();
+    const direction =
+      directionRaw === "incoming" || directionRaw === "outgoing"
+        ? directionRaw
+        : undefined;
 
     return [
       {
@@ -126,12 +150,27 @@ export function parseBookings(
         status,
         scheduledAt,
         donorUserId,
-        requesterName: requester.name || "Requester",
-        requesterAvatar: requester.image,
-        donorName: donor.name || "Donor",
-        donorAvatar: donor.image,
+        requesterId,
+        direction,
+        requesterName:
+          requester.name ||
+          pickString(record.requesterName) ||
+          pickString(record.requesterPublicId) ||
+          "Requester",
+        requesterAvatar:
+          requester.image || pickString(record.requesterProfileImage) || "",
+        donorName:
+          donor.name ||
+          pickString(record.donorName) ||
+          pickString(record.donorPublicId) ||
+          "Donor",
+        donorAvatar: donor.image || pickString(record.donorProfileImage) || "",
         hospitalName: hospitalName || "Hospital",
-        bloodType: donor.bloodType || requester.bloodType || "—",
+        bloodType:
+          pickString(record.bloodType) ||
+          donor.bloodType ||
+          requester.bloodType ||
+          "—",
         description: `Donation scheduled for ${new Date(scheduledAt).toLocaleString()}`,
         meetingCode: sixDigitCode(record.meetingCode ?? record.meeting_code),
         welfare: parseWelfare(record.welfare) ?? undefined,

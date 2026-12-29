@@ -9,8 +9,8 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/images/icon.png",
-      "bundleIdentifier": "com.miecode.blivap.dev",
-      "appleTeamId": "5D5QKB6F5C",
+      "bundleIdentifier": "com.blivap.app",
+      "appleTeamId": "68W24CYV8G",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSAppTransportSecurity": {
@@ -55,6 +55,8 @@
         }
       ],
       "expo-image",
+      "expo-font",
+      "expo-web-browser",
       "@react-native-community/datetimepicker",
       "expo-secure-store",
       [
@@ -62,7 +64,8 @@
         {
           "ios": {
             "useFrameworks": "static",
-            "forceStaticLinking": ["RNFBApp", "RNFBMessaging"]
+            "forceStaticLinking": ["RNFBApp", "RNFBMessaging"],
+            "enableSceneSupport": true
           }
         }
       ]

@@ -3,7 +3,12 @@ import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { Fonts } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
-import { AppBooking, formatWhen, parseBookings } from "@/utils/bookings";
+import {
+  AppBooking,
+  bookingDirection,
+  formatWhen,
+  parseBookings,
+} from "@/utils/bookings";
 import { Feather } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
 import { openRoute } from "@/utils/open-route";
@@ -12,6 +17,7 @@ import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet } from "rea
 import Toast from "react-native-toast-message";
 import { $api } from "../../../../services/api-client";
 import { getErrorMessage } from "../../../../utils/lib";
+import { useAppSelector } from "../../../../stores/hooks";
 
 type ChatThread = {
   id: string;
@@ -36,26 +42,25 @@ function toThread(booking: AppBooking, role: "donor" | "requester"): ChatThread 
 
 export function ChatListScreen() {
   const theme = useTheme();
+  const userId = useAppSelector((state) => state.auth.user?.id);
   const [threads, setThreads] = useState<ChatThread[]>([]);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async (silent = false) => {
     try {
       if (!silent) setLoading(true);
-      const [receivedRes, sentRes] = await Promise.all([
-        $api.bookings.received(),
-        $api.bookings.sent(),
-      ]);
-      const received = parseBookings(receivedRes, { hideUnfunded: true });
-      const sent = parseBookings(sentRes);
-      setThreads([
-        ...received
+      const response = await $api.bookings.listAll();
+      const bookings = parseBookings(response, { hideUnfunded: true });
+      setThreads(
+        bookings
           .filter((booking) => booking.status === "accepted")
-          .map((booking) => toThread(booking, "donor")),
-        ...sent
-          .filter((booking) => booking.status === "accepted")
-          .map((booking) => toThread(booking, "requester")),
-      ]);
+          .flatMap((booking) => {
+            const direction = bookingDirection(booking, userId);
+            if (direction === "incoming") return [toThread(booking, "donor")];
+            if (direction === "outgoing") return [toThread(booking, "requester")];
+            return [];
+          }),
+      );
     } catch (error) {
       Toast.show({
         type: "error",
@@ -64,7 +69,7 @@ export function ChatListScreen() {
     } finally {
       if (!silent) setLoading(false);
     }
-  }, []);
+  }, [userId]);
 
   const hasLoaded = useRef(false);
 

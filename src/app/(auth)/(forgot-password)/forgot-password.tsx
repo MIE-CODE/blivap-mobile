@@ -11,7 +11,7 @@ import { Formik } from "formik";
 import { StyleSheet } from "react-native";
 import { forgotPasswordSchema } from "../../../../schemas/auth.schema";
 
-export default function forgotPassword() {
+export default function ForgotPassword() {
   const { loading, forgotPassword: sendResetEmail } = useAuth();
   const router = useRouter();
   return (

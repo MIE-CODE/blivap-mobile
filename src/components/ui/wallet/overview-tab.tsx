@@ -4,6 +4,7 @@ import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { Fonts } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
+import { shadowStyle } from "@/utils/shadow";
 import { Link } from "expo-router";
 import { StyleSheet } from "react-native";
 import { HistoryCard } from "../history/history-card";
@@ -22,7 +23,14 @@ export const OverviewTab = () => {
         <ThemedView
           style={[
             styles.wContainer,
-            { backgroundColor: theme.card, shadowColor: theme.shadow },
+            {
+              backgroundColor: theme.card,
+              ...shadowStyle({
+                color: theme.shadow,
+                opacity: 0.15,
+                radius: 4,
+              }),
+            },
           ]}
         >
           <ThemedView
@@ -49,7 +57,16 @@ export const OverviewTab = () => {
             </ThemedText>
           </ThemedView>
         </ThemedView>
-        <ThemedView style={[styles.wContainer, { shadowColor: theme.text }]}>
+        <ThemedView
+          style={[
+            styles.wContainer,
+            shadowStyle({
+              color: theme.text,
+              opacity: 0.15,
+              radius: 4,
+            }),
+          ]}
+        >
           <ThemedView
             style={[
               styles.wIcon,
@@ -114,12 +131,9 @@ const styles = StyleSheet.create({
     padding: 10,
     borderRadius: 10,
     backgroundColor: "#ffffff",
-    shadowOffset: { height: 0, width: 0 },
     gap: 11,
     alignItems: "center",
-    shadowOpacity: 0.15,
     elevation: 4,
-    shadowRadius: 4,
   },
   wIcon: {
     borderRadius: "50%",

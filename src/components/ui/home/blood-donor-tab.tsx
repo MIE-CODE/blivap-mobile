@@ -7,17 +7,11 @@ import { DonorsEmptyState } from "@/components/ui/donors/donors-empty-state";
 import { Fonts } from "@/constants/theme";
 import { useDonors } from "@/hooks/use-donors";
 import { useTheme } from "@/hooks/use-theme";
+import { shadowStyle } from "@/utils/shadow";
 import { Link } from "expo-router";
 import { StyleSheet } from "react-native";
 import { useAppSelector } from "../../../../stores/hooks";
 import { Donor } from "../../../../types/donor";
-
-const DONATION_LABELS: Record<string, string> = {
-  whole_blood: "Whole blood",
-  plasma: "Plasma",
-  platelets: "Platelets",
-  double_red_cells: "Double red cells",
-};
 
 function donorPlace(donor: Donor) {
   const city = donor.areaLocation?.city?.trim();
@@ -28,25 +22,6 @@ function donorPlace(donor: Donor) {
   return city || state || "Location unavailable";
 }
 
-function donorMeta(donor: Donor) {
-  const kind = DONATION_LABELS[donor.donationType] ?? "Blood donor";
-  const last = donor.lastDonationAt ? new Date(donor.lastDonationAt) : null;
-  if (last && !Number.isNaN(last.getTime())) {
-    const when = last.toLocaleDateString(undefined, {
-      month: "short",
-      day: "numeric",
-    });
-    return { kind, detail: `Last donated ${when}` };
-  }
-  const completed = donor.reliability?.completedBookings;
-  if (typeof completed === "number" && completed > 0) {
-    return {
-      kind,
-      detail: `${completed} donation${completed === 1 ? "" : "s"}`,
-    };
-  }
-  return { kind, detail: "Available to donate" };
-}
 export const BloodDonorTab = () => {
   const { donors } = useAppSelector((s) => s.donors);
   const { loading } = useDonors();
@@ -63,16 +38,18 @@ export const BloodDonorTab = () => {
         </>
       ) : null}
 
-      {donors?.slice(0, 3).map((donor) => {
-        const meta = donorMeta(donor);
-        return (
+      {donors?.slice(0, 3).map((donor) => (
           <ThemedView
             key={donor.id}
             style={[
               styles.card,
               {
-                shadowColor: theme.shadow,
                 backgroundColor: theme.card,
+                ...shadowStyle({
+                  color: theme.shadow,
+                  opacity: 0.15,
+                  radius: 4,
+                }),
               },
             ]}
           >
@@ -125,8 +102,7 @@ export const BloodDonorTab = () => {
               </ThemedText>
             </ThemedView>
           </ThemedView>
-        );
-      })}
+      ))}
       <Spacer height={24} />
       <ThemedView
         style={{
@@ -161,9 +137,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
     elevation: 4,
     borderRadius: 10,
     paddingHorizontal: 12,

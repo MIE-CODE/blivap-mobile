@@ -53,7 +53,7 @@ export const Button = ({
           alignItems: "center",
           justifyContent: "center",
         },
-        { backgroundColor: theme.primary, shadowColor: "#FF000066" },
+        { backgroundColor: theme.primary },
         sizeStyles[size],
         props.disabled ? styles["disabled"] : styles[variant],
         style,
@@ -93,9 +93,7 @@ const sizeStyles = StyleSheet.create({
 const styles = StyleSheet.create({
   primary: {
     borderRadius: 100,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 1,
-    shadowRadius: 4,
+    boxShadow: "0px 0px 4px #FF000066",
     elevation: 4,
   },
   text: {
@@ -132,10 +130,7 @@ const styles = StyleSheet.create({
     borderRadius: 100,
   },
   disabled: {
-    shadowColor: "#1D2264",
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.4,
-    shadowRadius: 4,
+    boxShadow: "0px 0px 4px rgba(29, 34, 100, 0.4)",
     elevation: 4,
     backgroundColor: Colors.disabled,
     borderColor: Colors.gray[4],

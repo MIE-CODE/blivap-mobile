@@ -61,8 +61,30 @@ export function ChatThreadScreen({ bookingId, title }: ChatThreadScreenProps) {
   }, [bookingId]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (!bookingId) return;
+    let cancelled = false;
+
+    void $api.chat
+      .messages(bookingId)
+      .then((body) => {
+        if (cancelled) return;
+        setMessages(parseChatMessages(body));
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        Toast.show({
+          type: "error",
+          text1: getErrorMessage(error, "Could not load messages"),
+        });
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [bookingId]);
 
   useEffect(() => {
     if (!bookingId || !token || !config.apiUrl) return;

@@ -62,7 +62,7 @@ export function NinUploadSection({ onUpload }: NinUploadSectionProps) {
           <ThemedText
             style={[styles.guidelineHeading, { color: theme.status.danger }]}
           >
-            Don't
+            {"Don't"}
           </ThemedText>
           {DONT_GUIDELINES.map((item) => (
             <ThemedView key={item} style={styles.bulletRow}>

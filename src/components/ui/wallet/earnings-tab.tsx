@@ -5,6 +5,7 @@ import { ThemedView } from "@/components/themed-view";
 import { EarningHistoryCard } from "@/components/ui/wallet/earning-history-card";
 import { Fonts } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
+import { shadowStyle } from "@/utils/shadow";
 import { parseWelfareWallet, WelfareWalletEntry } from "@/utils/welfare";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet } from "react-native";
@@ -106,7 +107,14 @@ export const EarningsTab = () => {
       <ThemedView
         style={[
           styles.summaryCard,
-          { backgroundColor: theme.card, shadowColor: theme.shadow },
+          {
+            backgroundColor: theme.card,
+            ...shadowStyle({
+              color: theme.shadow,
+              opacity: 0.15,
+              radius: 4,
+            }),
+          },
         ]}
       >
         <ThemedText
@@ -201,10 +209,7 @@ const styles = StyleSheet.create({
     padding: 16,
     borderRadius: 10,
     backgroundColor: "#ffffff",
-    shadowOffset: { height: 0, width: 0 },
-    shadowOpacity: 0.15,
     elevation: 4,
-    shadowRadius: 4,
   },
   totalLabel: {
     textTransform: "uppercase",

@@ -123,7 +123,7 @@ export function PersonalDataStep({
         <ThemedView style={styles.expenseBlock}>
           <ThemedText style={styles.emailLabel}>Donor welfare</ThemedText>
           <ThemedText style={[styles.expenseQuestion, { color: theme.text }]}>
-            Who will cover the donor's welfare expenses?
+            {"Who will cover the donor's welfare expenses?"}
           </ThemedText>
           <ThemedView style={styles.expenseOptions}>
             {(

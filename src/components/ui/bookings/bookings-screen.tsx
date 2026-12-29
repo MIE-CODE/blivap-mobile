@@ -17,6 +17,7 @@ import { Fonts } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import {
   AppBooking,
+  bookingDirection,
   formatWhen,
   isActiveAcceptedBooking,
   isPastBooking,
@@ -24,20 +25,30 @@ import {
   parseBookings,
   pastBookingLabel,
 } from "@/utils/bookings";
+import { hasMorePages } from "@/utils/api-lists";
 import { parseMeetupEnsure } from "@/utils/meetups";
 import { useFocusEffect } from "expo-router";
 import { openRoute } from "@/utils/open-route";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  FlatList,
   Pressable,
-  ScrollView,
   StyleSheet,
 } from "react-native";
 import Toast from "react-native-toast-message";
 import { $api } from "../../../../services/api-client";
 import { getErrorMessage } from "../../../../utils/lib";
+import { useAppSelector } from "../../../../stores/hooks";
+
+const PAGE_SIZE = 10;
+
+function mergeBookings(prev: AppBooking[], next: AppBooking[]) {
+  const map = new Map(prev.map((booking) => [booking.id, booking]));
+  for (const booking of next) map.set(booking.id, booking);
+  return [...map.values()];
+}
 
 type BookingsTab = "pending" | "confirmed" | "past";
 
@@ -71,21 +82,44 @@ function toRecent(booking: AppBooking): RecentDonation {
 
 export function BookingsScreen() {
   const theme = useTheme();
+  const userId = useAppSelector((state) => state.auth.user?.id);
   const [activeTab, setActiveTab] = useState<BookingsTab>("pending");
   const [received, setReceived] = useState<AppBooking[]>([]);
   const [sent, setSent] = useState<AppBooking[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasNextPage, setHasNextPage] = useState(false);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const pageRef = useRef(1);
+  const loadingMoreRef = useRef(false);
+  const hasNextPageRef = useRef(false);
+
+  const applyPage = useCallback(
+    (bookings: AppBooking[], append: boolean) => {
+      const incoming = bookings.filter(
+        (booking) =>
+          bookingDirection(booking, userId) === "incoming" &&
+          booking.status !== "awaiting_welfare_funding",
+      );
+      const outgoing = bookings.filter(
+        (booking) => bookingDirection(booking, userId) === "outgoing",
+      );
+      setReceived((prev) => (append ? mergeBookings(prev, incoming) : incoming));
+      setSent((prev) => (append ? mergeBookings(prev, outgoing) : outgoing));
+    },
+    [userId],
+  );
 
   const load = useCallback(async (silent = false) => {
     try {
       if (!silent) setLoading(true);
-      const [receivedRes, sentRes] = await Promise.all([
-        $api.bookings.received(),
-        $api.bookings.sent(),
-      ]);
-      setReceived(parseBookings(receivedRes, { hideUnfunded: true }));
-      setSent(parseBookings(sentRes));
+      const response = await $api.bookings.list({ page: 1, limit: PAGE_SIZE });
+      const bookings = parseBookings(response);
+      applyPage(bookings, false);
+      pageRef.current = 1;
+      const more = hasMorePages(response, bookings.length, PAGE_SIZE);
+      hasNextPageRef.current = more;
+      setHasNextPage(more);
     } catch (error) {
       Toast.show({
         type: "error",
@@ -94,7 +128,34 @@ export function BookingsScreen() {
     } finally {
       if (!silent) setLoading(false);
     }
-  }, []);
+  }, [applyPage]);
+
+  const loadMore = useCallback(async () => {
+    if (loading || loadingMoreRef.current || !hasNextPageRef.current) return;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    try {
+      const nextPage = pageRef.current + 1;
+      const response = await $api.bookings.list({
+        page: nextPage,
+        limit: PAGE_SIZE,
+      });
+      const bookings = parseBookings(response);
+      applyPage(bookings, true);
+      pageRef.current = nextPage;
+      const more = hasMorePages(response, bookings.length, PAGE_SIZE);
+      hasNextPageRef.current = more;
+      setHasNextPage(more);
+    } catch (error) {
+      Toast.show({
+        type: "error",
+        text1: getErrorMessage(error, "Could not load more bookings"),
+      });
+    } finally {
+      loadingMoreRef.current = false;
+      setLoadingMore(false);
+    }
+  }, [applyPage, loading]);
 
   const hasLoaded = useRef(false);
 
@@ -265,6 +326,15 @@ export function BookingsScreen() {
         ? !confirmed.length
         : !past.length);
 
+  useEffect(() => {
+    if (loading || loadingMore || !hasNextPage || !tabEmpty) return;
+    void loadMore();
+  }, [hasNextPage, loadMore, loading, loadingMore, tabEmpty]);
+
+  const listFooter = loadingMore ? (
+    <ActivityIndicator color={theme.primary} style={{ marginVertical: 16 }} />
+  ) : null;
+
   return (
     <ThemedView safe style={styles.container}>
       <ThemedView style={styles.header}>
@@ -322,16 +392,29 @@ export function BookingsScreen() {
       {loading ? (
         <ActivityIndicator color={theme.primary} style={{ marginTop: 24 }} />
       ) : null}
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={[
-          styles.scrollContent,
-          tabEmpty && styles.scrollEmpty,
-        ]}
-      >
-        {activeTab === "pending" ? (
-          <>
-            {awaitingWelfare.length ? (
+
+      {!loading && activeTab === "pending" ? (
+        <FlatList
+          style={{ flex: 1 }}
+          data={pendingRequests}
+          keyExtractor={(request) => request.id}
+          renderItem={({ item }) => (
+            <PendingRequestCard
+              request={item}
+              onDecline={(id) => void respond(id, false)}
+              onAccept={(id) => void respond(id, true)}
+            />
+          )}
+          ItemSeparatorComponent={() => <Spacer height={12} />}
+          onEndReached={() => void loadMore()}
+          onEndReachedThreshold={0.4}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[
+            styles.scrollContent,
+            tabEmpty && styles.scrollEmpty,
+          ]}
+          ListHeaderComponent={
+            awaitingWelfare.length ? (
               <>
                 <ThemedText style={styles.sectionTitle}>Welfare expenses</ThemedText>
                 <Spacer height={12} />
@@ -362,68 +445,82 @@ export function BookingsScreen() {
                 </ThemedView>
                 <Spacer height={20} />
               </>
-            ) : null}
-            <ThemedView style={styles.list}>
-              {pendingRequests.map((request) => (
-                <PendingRequestCard
-                  key={request.id}
-                  request={request}
-                  onDecline={(id) => void respond(id, false)}
-                  onAccept={(id) => void respond(id, true)}
-                />
-              ))}
-            </ThemedView>
-            {tabEmpty ? (
+            ) : null
+          }
+          ListEmptyComponent={
+            tabEmpty ? (
               <BookingEmptyState
                 icon="inbox"
                 title="Nothing pending"
                 message="New requests show up here."
               />
-            ) : null}
-          </>
-        ) : null}
+            ) : null
+          }
+          ListFooterComponent={listFooter}
+        />
+      ) : null}
 
-        {activeTab === "confirmed" ? (
-          <>
-            <ThemedView style={styles.list}>
-              {confirmed.map((booking) => (
-                <ConfirmedBookingCard
-                  key={booking.id}
-                  booking={booking}
-                  onOpenMeetup={openMeetup}
-                  onOpenChat={(id) => openChat(id, booking.name)}
-                  onCancel={cancelBooking}
-                  cancelling={cancellingId === booking.id}
-                />
-              ))}
-            </ThemedView>
-            {tabEmpty ? (
+      {!loading && activeTab === "confirmed" ? (
+        <FlatList
+          style={{ flex: 1 }}
+          data={confirmed}
+          keyExtractor={(booking) => booking.id}
+          renderItem={({ item }) => (
+            <ConfirmedBookingCard
+              booking={item}
+              onOpenMeetup={openMeetup}
+              onOpenChat={(id) => openChat(id, item.name)}
+              onCancel={cancelBooking}
+              cancelling={cancellingId === item.id}
+            />
+          )}
+          ItemSeparatorComponent={() => <Spacer height={12} />}
+          onEndReached={() => void loadMore()}
+          onEndReachedThreshold={0.4}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[
+            styles.scrollContent,
+            tabEmpty && styles.scrollEmpty,
+          ]}
+          ListEmptyComponent={
+            tabEmpty ? (
               <BookingEmptyState
                 icon="check-circle"
                 title="None confirmed"
                 message="Accepted bookings show up here."
               />
-            ) : null}
-          </>
-        ) : null}
+            ) : null
+          }
+          ListFooterComponent={listFooter}
+        />
+      ) : null}
 
-        {activeTab === "past" ? (
-          <>
-            <ThemedView style={styles.list}>
-              {past.map((donation) => (
-                <RecentDonationCard key={donation.id} donation={donation} />
-              ))}
-            </ThemedView>
-            {tabEmpty ? (
+      {!loading && activeTab === "past" ? (
+        <FlatList
+          style={{ flex: 1 }}
+          data={past}
+          keyExtractor={(donation) => donation.id}
+          renderItem={({ item }) => <RecentDonationCard donation={item} />}
+          ItemSeparatorComponent={() => <Spacer height={12} />}
+          onEndReached={() => void loadMore()}
+          onEndReachedThreshold={0.4}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[
+            styles.scrollContent,
+            tabEmpty && styles.scrollEmpty,
+          ]}
+          ListEmptyComponent={
+            tabEmpty ? (
               <BookingEmptyState
                 icon="clock"
                 title="No past bookings"
                 message="Finished meetups show up here."
               />
-            ) : null}
-          </>
-        ) : null}
-      </ScrollView>
+            ) : null
+          }
+          ListFooterComponent={listFooter}
+        />
+      ) : null}
     </ThemedView>
   );
 }
@@ -495,6 +592,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingBottom: 24,
+    flexGrow: 1,
   },
   scrollEmpty: {
     flexGrow: 1,

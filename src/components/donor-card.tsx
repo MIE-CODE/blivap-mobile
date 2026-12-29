@@ -1,4 +1,5 @@
 import { useTheme } from "@/hooks/use-theme";
+import { shadowStyle } from "@/utils/shadow";
 import { SimpleLineIcons } from "@expo/vector-icons";
 import { useState } from "react";
 import { Image, StyleSheet } from "react-native";
@@ -23,7 +24,14 @@ export const DonorCard = ({ data, skeleton }: Card) => {
     <ThemedView
       style={[
         styles.card,
-        { shadowColor: theme.shadow, backgroundColor: theme.card },
+        {
+          backgroundColor: theme.card,
+          ...shadowStyle({
+            color: theme.shadow,
+            opacity: 0.15,
+            radius: 4,
+          }),
+        },
       ]}
     >
       <ThemedView
@@ -71,7 +79,14 @@ export const DonorCard = ({ data, skeleton }: Card) => {
       <ThemedView
         style={[
           styles.card,
-          { shadowColor: theme.shadow, backgroundColor: theme.card },
+          {
+          backgroundColor: theme.card,
+          ...shadowStyle({
+            color: theme.shadow,
+            opacity: 0.15,
+            radius: 4,
+          }),
+        },
         ]}
       >
       <ThemedView
@@ -201,9 +216,6 @@ export const DonorCard = ({ data, skeleton }: Card) => {
 
 const styles = StyleSheet.create({
   card: {
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
     elevation: 4,
     borderRadius: 10,
     padding: 10,

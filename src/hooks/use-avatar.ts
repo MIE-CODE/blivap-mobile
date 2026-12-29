@@ -9,31 +9,37 @@ import { getErrorMessage } from "../../utils/lib";
 
 export const useAvatar = () => {
   const dispatch = useAppDispatch();
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [select, setSelect] = useState<string | null>(null);
   const router = useRouter();
 
   useEffect(() => {
-    getAvatars();
-  }, []);
+    let cancelled = false;
+
+    void $api.avatars
+      .get()
+      .then((res) => {
+        if (cancelled) return;
+        const data = res.data.map((e) => e.url);
+        dispatch(setAvatars({ avatars: data }));
+      })
+      .catch((e) => {
+        if (cancelled) return;
+        Toast.show({
+          type: "error",
+          text1: getErrorMessage(e, "Failed to fetch"),
+        });
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [dispatch]);
 
   const selectAvatar = (val: string) => setSelect(val);
-
-  const getAvatars = async () => {
-    try {
-      setLoading(true);
-      const res = await $api.avatars.get();
-      const data = res.data.map((e) => e.url);
-      dispatch(setAvatars({ avatars: data }));
-    } catch (e) {
-      Toast.show({
-        type: "error",
-        text1: getErrorMessage(e, "Failed to fetch"),
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const submit = async () => {
     if (!select) return;

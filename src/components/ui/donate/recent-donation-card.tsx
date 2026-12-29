@@ -3,6 +3,7 @@ import { ThemedView } from "@/components/themed-view";
 import { Fonts } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { formatNaira } from "@/utils/currency";
+import { shadowStyle } from "@/utils/shadow";
 import { Feather, Ionicons } from "@expo/vector-icons";
 import { StyleSheet } from "react-native";
 
@@ -29,7 +30,15 @@ export function RecentDonationCard({ donation }: RecentDonationCardProps) {
     <ThemedView
       style={[
         styles.card,
-        { backgroundColor: theme.card, shadowColor: theme.shadow },
+        {
+          backgroundColor: theme.card,
+          ...shadowStyle({
+            color: theme.shadow,
+            offsetY: 1,
+            opacity: 0.06,
+            radius: 4,
+          }),
+        },
       ]}
     >
       <ThemedView style={styles.topRow}>
@@ -106,9 +115,6 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 14,
     gap: 12,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
     elevation: 2,
   },
   topRow: {

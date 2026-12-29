@@ -12,7 +12,7 @@ import { Formik } from "formik";
 import { StyleSheet } from "react-native";
 import { resetTokenSchema } from "../../../../schemas/auth.schema";
 
-export default function passwordResetCode() {
+export default function PasswordResetCode() {
   const { loading, forgotPassword } = useAuth();
   const router = useRouter();
   const theme = useTheme();

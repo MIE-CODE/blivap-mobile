@@ -3,6 +3,7 @@ import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { Fonts } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
+import { shadowStyle } from "@/utils/shadow";
 import { ReactNode, useEffect } from "react";
 import { Pressable, StyleSheet } from "react-native";
 import Animated, {
@@ -95,7 +96,18 @@ export function SettingsCard({ children }: SettingsCardProps) {
 
   return (
     <ThemedView
-      style={[styles.card, { backgroundColor: theme.card, shadowColor: theme.shadow }]}
+      style={[
+        styles.card,
+        {
+          backgroundColor: theme.card,
+          ...shadowStyle({
+            color: theme.shadow,
+            offsetY: 1,
+            opacity: 0.06,
+            radius: 4,
+          }),
+        },
+      ]}
     >
       {children}
     </ThemedView>
@@ -144,9 +156,6 @@ const styles = StyleSheet.create({
     backgroundColor: "#ffffff",
     borderRadius: 14,
     overflow: "hidden",
-    shadowOffset: { height: 1, width: 0 },
-    shadowOpacity: 0.06,
     elevation: 2,
-    shadowRadius: 4,
   },
 });

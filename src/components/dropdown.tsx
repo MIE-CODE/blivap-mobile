@@ -1,5 +1,6 @@
 import { Fonts } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
+import { shadowStyle } from "@/utils/shadow";
 import { Entypo } from "@expo/vector-icons";
 import { useState } from "react";
 import { Pressable, StyleProp, StyleSheet, ViewStyle } from "react-native";
@@ -88,7 +89,17 @@ export const Dropdown = ({
       ) : null}
       {open ? (
         <ThemedView
-          style={[styles.sheet, { backgroundColor: theme.background, shadowColor: theme.text }]}
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: theme.background,
+              ...shadowStyle({
+                color: theme.text,
+                opacity: 0.15,
+                radius: 4,
+              }),
+            },
+          ]}
         >
           {options.map((item) => {
             const isSelected = item.value === value;
@@ -142,9 +153,6 @@ const styles = StyleSheet.create({
     zIndex: 30,
     width: "100%",
     borderRadius: 10,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
     elevation: 4,
   },
   option: {

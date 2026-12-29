@@ -6,6 +6,7 @@ import { ThemedView } from "@/components/themed-view";
 import { Colors, Fonts } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { formatNaira } from "@/utils/currency";
+import { shadowStyle } from "@/utils/shadow";
 import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { Pressable, ScrollView, StyleSheet } from "react-native";
@@ -92,7 +93,15 @@ export default function WithdrawConfirm() {
         <ThemedView
           style={[
             styles.detailsCard,
-            { backgroundColor: theme.card, shadowColor: theme.shadow },
+            {
+              backgroundColor: theme.card,
+              ...shadowStyle({
+                color: theme.shadow,
+                offsetY: 1,
+                opacity: 0.06,
+                radius: 4,
+              }),
+            },
           ]}
         >
           <ThemedText style={styles.detailsTitle}>Transaction Details</ThemedText>
@@ -177,10 +186,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 16,
     gap: 12,
-    shadowOffset: { height: 1, width: 0 },
-    shadowOpacity: 0.06,
     elevation: 2,
-    shadowRadius: 4,
   },
   detailsTitle: {
     fontFamily: Fonts.inter.semiBold,

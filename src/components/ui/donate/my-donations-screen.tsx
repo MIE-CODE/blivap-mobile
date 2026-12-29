@@ -3,7 +3,7 @@ import { ThemedView } from "@/components/themed-view";
 import { Fonts } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { AppBooking, formatWhen, parseBookings } from "@/utils/bookings";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet } from "react-native";
 import Toast from "react-native-toast-message";
 import { $api } from "../../../../services/api-client";
@@ -14,31 +14,34 @@ export function MyDonationsScreen() {
   const [bookings, setBookings] = useState<AppBooking[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const load = useCallback(async () => {
-    try {
-      setLoading(true);
-      const [receivedRes, sentRes] = await Promise.all([
-        $api.bookings.received(),
-        $api.bookings.sent(),
-      ]);
-      setBookings(
-        [...parseBookings(receivedRes), ...parseBookings(sentRes)]
-          .filter((booking) => booking.status === "completed")
-          .sort((a, b) => b.scheduledAt.localeCompare(a.scheduledAt)),
-      );
-    } catch (error) {
-      Toast.show({
-        type: "error",
-        text1: getErrorMessage(error, "Could not load donations"),
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    void load();
-  }, [load]);
+    let cancelled = false;
+
+    void $api.bookings
+      .listAll({ filter: "completed" })
+      .then((response) => {
+        if (cancelled) return;
+        setBookings(
+          parseBookings(response).sort((a, b) =>
+            b.scheduledAt.localeCompare(a.scheduledAt),
+          ),
+        );
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        Toast.show({
+          type: "error",
+          text1: getErrorMessage(error, "Could not load donations"),
+        });
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
     <ThemedView safe style={styles.screen}>

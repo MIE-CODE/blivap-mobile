@@ -5,7 +5,7 @@ import { Colors, Fonts } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { Ionicons } from "@expo/vector-icons";
 import debounce from "lodash/debounce";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -87,6 +87,12 @@ function hospitalPlace(hospital: Hospital) {
     .join(", ");
 }
 
+function scheduledAtFromUrgency(urgency: UrgencyLevel) {
+  return new Date(
+    Date.now() + URGENCY_HOURS[urgency] * 60 * 60 * 1000,
+  ).toISOString();
+}
+
 function parseHospitals(body: unknown): Hospital[] {
   return listFromResponse(body).flatMap((item) => {
     if (!item || typeof item !== "object") return [];
@@ -130,44 +136,46 @@ export const RequestBloodDonationModal = ({
   const [funding, setFunding] = useState(false);
   const [fundedBooking, setFundedBooking] = useState<AppBooking | null>(null);
   const hospitalRequest = useRef(0);
-
-  const searchHospitals = useMemo(
-    () =>
-      debounce((query: string) => {
-        const request = ++hospitalRequest.current;
-        setSearching(true);
-        void $api.hospitals
-          .list({ query: query.trim() || undefined, page: 1, limit: 20 })
-          .then((res) => {
-            if (request !== hospitalRequest.current) return;
-            setHospitals(parseHospitals(res));
-          })
-          .catch((error) => {
-            if (request !== hospitalRequest.current) return;
-            setHospitals([]);
-            Toast.show({
-              type: "error",
-              text1: getErrorMessage(error, "Could not load hospitals"),
-            });
-          })
-          .finally(() => {
-            if (request === hospitalRequest.current) setSearching(false);
-          });
-      }, 300),
-    [],
-  );
-
-  useEffect(() => () => searchHospitals.cancel(), [searchHospitals]);
+  const searchHospitalsRef = useRef<ReturnType<typeof debounce> | null>(null);
 
   useEffect(() => {
-    if (!visible || !hospitalOpen || hospitalId) {
+    const searchHospitals = debounce((query: string) => {
+      const request = ++hospitalRequest.current;
+      setSearching(true);
+      void $api.hospitals
+        .list({ query: query.trim() || undefined, page: 1, limit: 20 })
+        .then((res) => {
+          if (request !== hospitalRequest.current) return;
+          setHospitals(parseHospitals(res));
+        })
+        .catch((error) => {
+          if (request !== hospitalRequest.current) return;
+          setHospitals([]);
+          Toast.show({
+            type: "error",
+            text1: getErrorMessage(error, "Could not load hospitals"),
+          });
+        })
+        .finally(() => {
+          if (request === hospitalRequest.current) setSearching(false);
+        });
+    }, 300);
+    searchHospitalsRef.current = searchHospitals;
+    return () => {
       searchHospitals.cancel();
+      searchHospitalsRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const searchHospitals = searchHospitalsRef.current;
+    if (!visible || !hospitalOpen || hospitalId) {
+      searchHospitals?.cancel();
       hospitalRequest.current += 1;
-      setSearching(false);
       return;
     }
-    searchHospitals(hospitalQuery);
-  }, [hospitalId, hospitalOpen, hospitalQuery, searchHospitals, visible]);
+    searchHospitals?.(hospitalQuery);
+  }, [hospitalId, hospitalOpen, hospitalQuery, visible]);
 
   const selectedUrgency =
     URGENCY_OPTIONS.find((option) => option.value === urgency) ?? URGENCY_OPTIONS[1];
@@ -188,9 +196,7 @@ export const RequestBloodDonationModal = ({
       return;
     }
 
-    const scheduledAt = new Date(
-      Date.now() + URGENCY_HOURS[urgency] * 60 * 60 * 1000,
-    ).toISOString();
+    const scheduledAt = scheduledAtFromUrgency(urgency);
 
     try {
       setSubmitting(true);
@@ -404,7 +410,7 @@ export const RequestBloodDonationModal = ({
         : null,
     ]}
               />
-              {searching ? (
+              {searching && hospitalOpen && !hospitalId ? (
                 <ActivityIndicator size="small" color={theme.primary} />
               ) : hospitalQuery ? (
                 <Pressable
@@ -662,10 +668,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.gray[5],
     borderRadius: 12,
     overflow: "hidden",
-    shadowColor: "#000000",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.12,
-    shadowRadius: 16,
+    boxShadow: "0px 8px 16px rgba(0, 0, 0, 0.12)",
     elevation: 8,
   },
   menu: {

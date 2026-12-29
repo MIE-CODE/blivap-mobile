@@ -9,7 +9,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { Modal, Pressable, TextInput } from "react-native";
 
-export default function resolved() {
+export default function Resolved() {
   const [isActive, setIsActive] = useState(0);
   const items = [50000, 100000, 150000, 200000, 250000, 300000];
   const [value, setValue] = useState(items[isActive]);
@@ -93,12 +93,9 @@ export default function resolved() {
       <Spacer width={23} />
       <ThemedView
         style={{
-          shadowOffset: { width: 0, height: 0 },
-          shadowRadius: 2,
-          shadowColor: "#00000026",
+          boxShadow: "0px 0px 2px #00000026",
           backgroundColor: theme.card,
           elevation: 4,
-          shadowOpacity: 1,
           paddingVertical: 21,
           paddingHorizontal: 15,
           borderRadius: 10,

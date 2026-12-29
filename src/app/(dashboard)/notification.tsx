@@ -106,8 +106,30 @@ export default function Notification() {
   }, []);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    let cancelled = false;
+
+    void $api.notifications
+      .list()
+      .then((res) => {
+        if (cancelled) return;
+        const list = Array.isArray(res.data) ? res.data : [];
+        setItems(list.filter((item) => item.isDeleted !== true));
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        Toast.show({
+          type: "error",
+          text1: getErrorMessage(error, "Could not load notifications"),
+        });
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const markRead = async (id: string) => {
     setItems((current) =>
