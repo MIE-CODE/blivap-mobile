@@ -18,7 +18,7 @@ import { Formik } from "formik";
 import { ScrollView } from "react-native-gesture-handler";
 import { RegisterSchema } from "../../../schemas/auth.schema";
 export default function Register() {
-  const { register, loading } = useAuth();
+  const { register, loading, signInWithSocial } = useAuth();
   const theme = useTheme();
   return (
     <ThemedView safe style={{ paddingBottom: 20 }}>
@@ -147,7 +147,7 @@ export default function Register() {
                       <Link
                         href="/register"
                         style={{
-                          color: "#0005F2",
+                          color: theme.link,
                           textDecorationLine: "underline",
                         }}
                       >
@@ -179,7 +179,7 @@ export default function Register() {
                       <Link
                         href="/register"
                         style={{
-                          color: "#0005F2",
+                          color: theme.link,
                           textDecorationLine: "underline",
                         }}
                       >
@@ -204,10 +204,10 @@ export default function Register() {
 
         <Spacer height={24} />
         <ThemedView style={styles.or}>
-          <ThemedSeparator thickness={0.5} color="#00000080" width="25%" />
+          <ThemedSeparator thickness={0.5} color={theme.hairline} width="25%" />
           <ThemedText
             style={{
-              color: "#333333",
+              color: theme.textSecondary,
               fontSize: 12,
               lineHeight: 22,
               fontWeight: "500",
@@ -215,11 +215,16 @@ export default function Register() {
           >
             Or continue with
           </ThemedText>
-          <ThemedSeparator thickness={0.5} color="#00000080" width="25%" />
+          <ThemedSeparator thickness={0.5} color={theme.hairline} width="25%" />
         </ThemedView>
         <Spacer height={16} />
         <ThemedView style={styles.socialButtonsContainer}>
           <Pressable
+            accessibilityLabel="Continue with Facebook"
+            disabled={loading}
+            onPress={() => {
+              void signInWithSocial("facebook");
+            }}
             style={[
               styles.socialButton,
               { paddingHorizontal: 16, paddingVertical: 13.9 },
@@ -228,6 +233,11 @@ export default function Register() {
             <FacebookIcon />
           </Pressable>
           <Pressable
+            accessibilityLabel="Continue with Google"
+            disabled={loading}
+            onPress={() => {
+              void signInWithSocial("google");
+            }}
             style={[
               styles.socialButton,
               { paddingHorizontal: 17, paddingVertical: 8 },
@@ -236,6 +246,11 @@ export default function Register() {
             <GoogleIcon />
           </Pressable>
           <Pressable
+            accessibilityLabel="Continue with Apple"
+            disabled={loading}
+            onPress={() => {
+              void signInWithSocial("apple");
+            }}
             style={[
               styles.socialButton,
               { paddingHorizontal: 18.5, paddingVertical: 14 },
@@ -249,7 +264,7 @@ export default function Register() {
           style={{ textAlign: "center", fontSize: 12, fontWeight: 500 }}
         >
           Already have an account?{" "}
-          <Link href="/login" style={{ color: "#0005F2" }}>
+          <Link href="/login" style={{ color: theme.link }}>
             Sign in
           </Link>
         </ThemedText>

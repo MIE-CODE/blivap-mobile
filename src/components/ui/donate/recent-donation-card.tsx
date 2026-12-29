@@ -3,6 +3,7 @@ import { ThemedView } from "@/components/themed-view";
 import { Fonts } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { formatNaira } from "@/utils/currency";
+import { shadowStyle } from "@/utils/shadow";
 import { Feather, Ionicons } from "@expo/vector-icons";
 import { StyleSheet } from "react-native";
 
@@ -11,9 +12,11 @@ export type RecentDonation = {
   bloodType: string;
   packs: number;
   date: string;
-  amount: number;
+  amount?: number;
   location: string;
   status: "completed" | "pending";
+  statusLabel?: string;
+  title?: string;
 };
 
 type RecentDonationCardProps = {
@@ -24,18 +27,36 @@ export function RecentDonationCard({ donation }: RecentDonationCardProps) {
   const theme = useTheme();
 
   return (
-    <ThemedView style={[styles.card, { shadowColor: theme.text }]}>
+    <ThemedView
+      style={[
+        styles.card,
+        {
+          backgroundColor: theme.card,
+          ...shadowStyle({
+            color: theme.shadow,
+            offsetY: 1,
+            opacity: 0.06,
+            radius: 4,
+          }),
+        },
+      ]}
+    >
       <ThemedView style={styles.topRow}>
         <ThemedView style={styles.leftGroup}>
-          <ThemedView style={[styles.bloodTypeBadge, { borderColor: theme.primary }]}>
-            <ThemedText style={[styles.bloodTypeText, { color: theme.primary }]}>
+          <ThemedView
+            style={[styles.bloodTypeBadge, { borderColor: theme.primary }]}
+          >
+            <ThemedText
+              style={[styles.bloodTypeText, { color: theme.primary }]}
+            >
               {donation.bloodType}
             </ThemedText>
           </ThemedView>
 
           <ThemedView style={styles.details}>
             <ThemedText style={styles.title}>
-              {donation.packs} Pack{donation.packs > 1 ? "s" : ""} Donated
+              {donation.title ??
+                `${donation.packs} Pack${donation.packs > 1 ? "s" : ""} Donated`}
             </ThemedText>
             <ThemedText style={[styles.date, { color: theme.textSecondary }]}>
               {donation.date}
@@ -43,9 +64,11 @@ export function RecentDonationCard({ donation }: RecentDonationCardProps) {
           </ThemedView>
         </ThemedView>
 
-        <ThemedText style={[styles.amount, { color: theme.primary }]}>
-          {formatNaira(donation.amount)}
-        </ThemedText>
+        {donation.amount != null ? (
+          <ThemedText style={[styles.amount, { color: theme.primary }]}>
+            {formatNaira(donation.amount)}
+          </ThemedText>
+        ) : null}
       </ThemedView>
 
       <ThemedView style={styles.bottomRow}>
@@ -60,13 +83,25 @@ export function RecentDonationCard({ donation }: RecentDonationCardProps) {
         </ThemedView>
 
         <ThemedView style={styles.statusRow}>
-          <ThemedView style={styles.statusIcon}>
-            <Ionicons name="checkmark" size={10} color="#FFFFFF" />
-          </ThemedView>
+          {donation.status === "completed" ? (
+            <ThemedView style={styles.statusIcon}>
+              <Ionicons name="checkmark" size={10} color="#FFFFFF" />
+            </ThemedView>
+          ) : null}
           <ThemedText
-            style={[styles.statusText, { color: theme.status.success }]}
+            style={[
+              styles.statusText,
+              {
+                color:
+                  donation.status === "completed"
+                    ? theme.status.success
+                    : theme.textSecondary,
+                textTransform: "capitalize",
+              },
+            ]}
           >
-            Completed
+            {donation.statusLabel ??
+              (donation.status === "completed" ? "Completed" : "Pending")}
           </ThemedText>
         </ThemedView>
       </ThemedView>
@@ -80,9 +115,6 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 14,
     gap: 12,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
     elevation: 2,
   },
   topRow: {

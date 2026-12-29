@@ -7,6 +7,8 @@ import {
 } from "../stores/auth.slice";
 import { $api } from "./api-client";
 import { clearAuthToken, getAuthToken } from "./auth-storage";
+import { ApiError } from "./fetcher";
+import { registerForPushNotifications } from "./push-notifications";
 
 export async function bootstrapAuth(dispatch: AppDispatch) {
   try {
@@ -20,9 +22,14 @@ export async function bootstrapAuth(dispatch: AppDispatch) {
 
     const res = await $api.auth.me();
     dispatch(setCredentials({ user: res.data, token }));
-  } catch {
-    await clearAuthToken();
-    dispatch(logout());
+    // Existing session: register FCM without blocking bootstrap.
+    console.log("[push] auth.bootstrap.trigger_register");
+    void registerForPushNotifications();
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      await clearAuthToken();
+      dispatch(logout());
+    }
   } finally {
     dispatch(setAuthInitialized());
   }

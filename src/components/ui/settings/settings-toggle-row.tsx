@@ -1,10 +1,23 @@
 import { Line } from "@/components/themed-line";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
-import { Colors, Fonts } from "@/constants/theme";
+import { Fonts } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
-import { ReactNode } from "react";
-import { StyleSheet, Switch } from "react-native";
+import { shadowStyle } from "@/utils/shadow";
+import { ReactNode, useEffect } from "react";
+import { Pressable, StyleSheet } from "react-native";
+import Animated, {
+  interpolateColor,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
+
+const TRACK_WIDTH = 42;
+const TRACK_HEIGHT = 24;
+const THUMB_SIZE = 16;
+const THUMB_INSET = (TRACK_HEIGHT - THUMB_SIZE) / 2;
+const THUMB_TRAVEL = TRACK_WIDTH - THUMB_SIZE - THUMB_INSET * 2;
 
 type SettingsToggleRowProps = {
   title: string;
@@ -22,6 +35,23 @@ export function SettingsToggleRow({
   showDivider = true,
 }: SettingsToggleRowProps) {
   const theme = useTheme();
+  const progress = useSharedValue(value ? 1 : 0);
+
+  useEffect(() => {
+    progress.value = withTiming(value ? 1 : 0, { duration: 180 });
+  }, [progress, value]);
+
+  const trackStyle = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(
+      progress.value,
+      [0, 1],
+      [theme.muted, theme.primary],
+    ),
+  }));
+
+  const thumbStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: progress.value * THUMB_TRAVEL }],
+  }));
 
   return (
     <>
@@ -29,20 +59,29 @@ export function SettingsToggleRow({
         <ThemedView style={styles.copy}>
           <ThemedText style={styles.title}>{title}</ThemedText>
           {description ? (
-            <ThemedText style={[styles.description, { color: theme.textSecondary }]}>
+            <ThemedText
+              style={[styles.description, { color: theme.textSecondary }]}
+            >
               {description}
             </ThemedText>
           ) : null}
         </ThemedView>
-        <Switch
-          value={value}
-          onValueChange={onValueChange}
-          trackColor={{ false: Colors.gray[5], true: theme.primary }}
-          thumbColor="#ffffff"
-        />
+        <Pressable
+          accessibilityRole="switch"
+          accessibilityState={{ checked: value }}
+          onPress={() => onValueChange(!value)}
+        >
+          <Animated.View style={[styles.track, trackStyle]}>
+            <Animated.View style={[styles.thumb, thumbStyle]} />
+          </Animated.View>
+        </Pressable>
       </ThemedView>
       {showDivider ? (
-        <Line strokeWidth={1} strokeColor={Colors.gray[5]} style={styles.divider} />
+        <Line
+          strokeWidth={1}
+          strokeColor={theme.hairline}
+          style={styles.divider}
+        />
       ) : null}
     </>
   );
@@ -56,7 +95,20 @@ export function SettingsCard({ children }: SettingsCardProps) {
   const theme = useTheme();
 
   return (
-    <ThemedView style={[styles.card, { shadowColor: theme.text }]}>
+    <ThemedView
+      style={[
+        styles.card,
+        {
+          backgroundColor: theme.card,
+          ...shadowStyle({
+            color: theme.shadow,
+            offsetY: 1,
+            opacity: 0.06,
+            radius: 4,
+          }),
+        },
+      ]}
+    >
       {children}
     </ThemedView>
   );
@@ -84,6 +136,19 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 17,
   },
+  track: {
+    width: TRACK_WIDTH,
+    height: TRACK_HEIGHT,
+    borderRadius: TRACK_HEIGHT / 2,
+    justifyContent: "center",
+    paddingHorizontal: THUMB_INSET,
+  },
+  thumb: {
+    width: THUMB_SIZE,
+    height: THUMB_SIZE,
+    borderRadius: THUMB_SIZE / 2,
+    backgroundColor: "#ffffff",
+  },
   divider: {
     marginHorizontal: 16,
   },
@@ -91,9 +156,6 @@ const styles = StyleSheet.create({
     backgroundColor: "#ffffff",
     borderRadius: 14,
     overflow: "hidden",
-    shadowOffset: { height: 1, width: 0 },
-    shadowOpacity: 0.06,
     elevation: 2,
-    shadowRadius: 4,
   },
 });

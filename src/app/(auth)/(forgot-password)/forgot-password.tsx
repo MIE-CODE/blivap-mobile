@@ -6,12 +6,13 @@ import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "expo-router";
+import { openRoute } from "@/utils/open-route";
 import { Formik } from "formik";
 import { StyleSheet } from "react-native";
 import { forgotPasswordSchema } from "../../../../schemas/auth.schema";
 
-export default function forgotPassword() {
-  const { loading } = useAuth();
+export default function ForgotPassword() {
+  const { loading, forgotPassword: sendResetEmail } = useAuth();
   const router = useRouter();
   return (
     <ThemedView safe style={{ flex: 1, alignItems: "flex-start" }}>
@@ -26,7 +27,14 @@ export default function forgotPassword() {
       <Formik
         initialValues={{ email: "" }}
         validationSchema={forgotPasswordSchema}
-        onSubmit={() => router.push("/password-reset-code")}
+        onSubmit={async (values) => {
+          const sent = await sendResetEmail(values.email.trim());
+          if (!sent) return;
+          openRoute({
+            pathname: "/password-reset-code",
+            params: { email: values.email.trim() },
+          });
+        }}
         validateOnMount
       >
         {({

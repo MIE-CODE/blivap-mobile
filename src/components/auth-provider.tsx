@@ -3,6 +3,7 @@ import { useOnboardingGuard } from "@/hooks/use-onboarding-guard";
 import { useRouteProtection } from "@/hooks/use-route-protection";
 import { bootstrapAuth } from "../../services/auth-bootstrap";
 import { bootstrapOnboarding, completeOnboarding } from "../../services/onboarding-bootstrap";
+import { initPushNotificationListeners } from "../../services/push-notifications";
 import { useAppDispatch, useAppSelector } from "../../stores/hooks";
 import { PropsWithChildren, useCallback, useEffect } from "react";
 
@@ -24,6 +25,16 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
     init();
   }, [dispatch]);
+
+  useEffect(() => {
+    try {
+      console.log("[push] auth_provider.init_listeners");
+      return initPushNotificationListeners();
+    } catch (error) {
+      console.warn("[push] auth_provider.init_listeners.failed", error);
+      return () => {};
+    }
+  }, []);
 
   const completeOnboardingFlow = useCallback(async () => {
     await completeOnboarding(dispatch);

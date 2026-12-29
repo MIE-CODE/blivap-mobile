@@ -6,7 +6,7 @@ import { ThemedView } from "@/components/themed-view";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "expo-router";
 
-export default function settings() {
+export default function Settings() {
   const router = useRouter();
   const { logOut } = useAuth();
 

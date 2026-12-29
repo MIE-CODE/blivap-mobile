@@ -1,5 +1,5 @@
 import { useTheme } from "@/hooks/use-theme";
-import DateTimePicker, {
+import CommunityDateTimePicker, {
   type DateTimePickerEvent,
 } from "@expo/ui/community/datetime-picker";
 import { useState } from "react";
@@ -148,7 +148,7 @@ export const ThemedDatePicker = ({
       ) : null}
 
       {open && Platform.OS === "android" ? (
-        <DateTimePicker
+        <CommunityDateTimePicker
           value={selected}
           mode="date"
           display="default"
@@ -193,7 +193,7 @@ export const ThemedDatePicker = ({
                   </ThemedText>
                 </Pressable>
               </View>
-              <DateTimePicker
+              <CommunityDateTimePicker
                 value={draft}
                 mode="date"
                 display="spinner"

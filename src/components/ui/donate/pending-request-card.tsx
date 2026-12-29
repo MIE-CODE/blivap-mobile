@@ -1,8 +1,10 @@
 import { Button } from "@/components/button";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
+import { WelfareBreakdown } from "@/components/ui/donate/welfare-breakdown";
 import { Fonts } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
+import { WelfareView } from "@/utils/welfare";
 import { Feather } from "@expo/vector-icons";
 import { Image, Pressable, StyleSheet } from "react-native";
 
@@ -15,6 +17,7 @@ export type PendingDonationRequest = {
   location: string;
   description: string;
   urgent?: boolean;
+  welfare?: WelfareView;
 };
 
 type PendingRequestCardProps = {
@@ -31,13 +34,22 @@ export function PendingRequestCard({
   const theme = useTheme();
 
   return (
-    <ThemedView style={[styles.card, { borderColor: "#E5E7EB" }]}>
+    <ThemedView
+      style={[
+        styles.card,
+        { backgroundColor: theme.card, borderColor: theme.hairline },
+      ]}
+    >
       <ThemedView style={styles.headerRow}>
         <ThemedView style={styles.requesterInfo}>
-          <Image
-            source={{ uri: request.requesterAvatar }}
-            style={styles.avatar}
-          />
+          {request.requesterAvatar ? (
+            <Image
+              source={{ uri: request.requesterAvatar }}
+              style={styles.avatar}
+            />
+          ) : (
+            <ThemedView style={[styles.avatar, { backgroundColor: theme.backgroundElement }]} />
+          )}
           <ThemedView style={styles.nameBlock}>
             <ThemedText style={styles.name}>{request.requesterName}</ThemedText>
             <ThemedText style={[styles.requestedAt, { color: theme.textSecondary }]}>
@@ -71,9 +83,14 @@ export function PendingRequestCard({
         {request.description}
       </ThemedText>
 
+      {request.welfare ? <WelfareBreakdown welfare={request.welfare} /> : null}
+
       <ThemedView style={styles.actions}>
         <Pressable
-          style={[styles.declineBtn, { borderColor: theme.border }]}
+          style={[
+            styles.declineBtn,
+            { borderColor: theme.border, backgroundColor: theme.muted },
+          ]}
           onPress={() => onDecline?.(request.id)}
         >
           <ThemedText style={[styles.declineText, { color: theme.text }]}>
@@ -189,7 +206,6 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#FFFFFF",
   },
   declineText: {
     fontFamily: Fonts.inter.semiBold,

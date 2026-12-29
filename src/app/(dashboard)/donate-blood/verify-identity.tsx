@@ -9,6 +9,7 @@ import { ResidenceStatus } from "@/components/ui/donate/residence-status";
 import { Fonts } from "@/constants/theme";
 import { useAuth } from "@/hooks/use-auth";
 import { useTheme } from "@/hooks/use-theme";
+import { shadowStyle } from "@/utils/shadow";
 import { Redirect } from "expo-router";
 import { Formik } from "formik";
 import { ScrollView, StyleSheet } from "react-native";
@@ -80,7 +81,7 @@ export default function VerifyIdentityScreen() {
                       style={[
                         styles.warningBanner,
                         {
-                          backgroundColor: "#FFF1F1",
+                          backgroundColor: theme.tint,
                           borderLeftColor: theme.primary,
                         },
                       ]}
@@ -93,8 +94,7 @@ export default function VerifyIdentityScreen() {
                       <ThemedText
                         style={[styles.warningBody, { color: theme.primary }]}
                       >
-                        We don't verify users who live outside Nigeria for now.
-                        Please select "I live in Nigeria" to continue.
+                        {"We don't verify users who live outside Nigeria for now. Please select \"I live in Nigeria\" to continue."}
                       </ThemedText>
                     </ThemedView>
                     <Spacer height={20} />
@@ -105,8 +105,14 @@ export default function VerifyIdentityScreen() {
                   style={[
                     styles.card,
                     {
-                      borderColor: "#E5E7EB",
-                      shadowColor: theme.text,
+                      borderColor: theme.hairline,
+                      backgroundColor: theme.card,
+                      ...shadowStyle({
+                        color: theme.text,
+                        offsetY: 1,
+                        opacity: 0.04,
+                        radius: 4,
+                      }),
                       opacity: isAbroad ? 0.55 : 1,
                     },
                   ]}
@@ -196,9 +202,6 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1,
     padding: 16,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
     elevation: 1,
   },
   sectionTitle: {

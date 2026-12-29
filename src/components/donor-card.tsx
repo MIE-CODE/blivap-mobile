@@ -1,7 +1,8 @@
 import { useTheme } from "@/hooks/use-theme";
+import { shadowStyle } from "@/utils/shadow";
 import { SimpleLineIcons } from "@expo/vector-icons";
 import { useState } from "react";
-import { StyleSheet } from "react-native";
+import { Image, StyleSheet } from "react-native";
 import { Donor } from "../../types/donor";
 import { RequestBloodDonationModal } from "@/components/ui/donors/request-blood-donation-modal";
 import { Button } from "./button";
@@ -23,7 +24,14 @@ export const DonorCard = ({ data, skeleton }: Card) => {
     <ThemedView
       style={[
         styles.card,
-        { shadowColor: theme.text, backgroundColor: theme.background },
+        {
+          backgroundColor: theme.card,
+          ...shadowStyle({
+            color: theme.shadow,
+            opacity: 0.15,
+            radius: 4,
+          }),
+        },
       ]}
     >
       <ThemedView
@@ -71,7 +79,14 @@ export const DonorCard = ({ data, skeleton }: Card) => {
       <ThemedView
         style={[
           styles.card,
-          { shadowColor: theme.text, backgroundColor: theme.background },
+          {
+          backgroundColor: theme.card,
+          ...shadowStyle({
+            color: theme.shadow,
+            opacity: 0.15,
+            radius: 4,
+          }),
+        },
         ]}
       >
       <ThemedView
@@ -82,17 +97,24 @@ export const DonorCard = ({ data, skeleton }: Card) => {
           alignItems: "flex-start",
         }}
       >
-        <ThemedText>{data?.id.slice(0, 6)}</ThemedText>
+        {data?.profileImage ? (
+          <Image source={{ uri: data.profileImage }} style={styles.avatar} />
+        ) : (
+          <ThemedView
+            style={[styles.avatar, { backgroundColor: theme.backgroundElement }]}
+          />
+        )}
 
         <ThemedView
           style={{
-            paddingHorizontal: 3,
-            borderRadius: "50%",
-            backgroundColor: "#FFE2E2",
+            paddingHorizontal: 8,
+            paddingVertical: 2,
+            borderRadius: 999,
+            backgroundColor: theme.tint,
           }}
         >
           <ThemedText type="xSmall" style={{ color: theme.primary }}>
-            O+
+            {data?.bloodType}
           </ThemedText>
         </ThemedView>
       </ThemedView>
@@ -138,7 +160,29 @@ export const DonorCard = ({ data, skeleton }: Card) => {
           </ThemedView>
         </ThemedView>
 
-        <ThemedText type="xSmallMedium">₦ 150,000 per unit</ThemedText>
+        <ThemedView
+          style={[
+            styles.reimbursement,
+            {
+              backgroundColor:
+                data?.expenseCoverage === "requested" ? theme.tint : theme.muted,
+            },
+          ]}
+        >
+          <ThemedText
+            type="xSmallMedium"
+            style={{
+              color:
+                data?.expenseCoverage === "requested"
+                  ? theme.primary
+                  : theme.textSecondary,
+            }}
+          >
+            {data?.expenseCoverage === "requested"
+              ? "Welfare support"
+              : "Own welfare"}
+          </ThemedText>
+        </ThemedView>
       </ThemedView>
       <ThemedText type="xSmall" style={{ color: theme.border }}>
         {data?.areaLocation.state ?? "Lagos, Nigeria"},{" "}
@@ -172,12 +216,19 @@ export const DonorCard = ({ data, skeleton }: Card) => {
 
 const styles = StyleSheet.create({
   card: {
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
     elevation: 4,
     borderRadius: 10,
     padding: 10,
+  },
+  reimbursement: {
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  avatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
   },
   droplet: {
     borderRadius: 15,

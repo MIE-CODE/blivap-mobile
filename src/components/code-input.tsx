@@ -1,5 +1,5 @@
 import { useTheme } from "@/hooks/use-theme";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   StyleProp,
   StyleSheet,
@@ -52,18 +52,18 @@ export default function CodeInput({
   error,
 }: CodeInputProps) {
   const theme = useTheme();
-  const [code, setCode] = useState(() => sanitize(value, inputCount, type));
+  const [uncontrolledCode, setUncontrolledCode] = useState(() =>
+    sanitize(value, inputCount, type),
+  );
   const [focused, setFocused] = useState<number | null>(null);
-  const refs = useRef<Array<TextInput | null>>([]);
+  const refs = useRef<(TextInput | null)[]>([]);
   const hasError = !!error;
   const errorMessage = formatError(error);
-
-  useEffect(() => {
-    if (value !== undefined) setCode(sanitize(value, inputCount, type));
-  }, [value, inputCount, type]);
+  const code =
+    value !== undefined ? sanitize(value, inputCount, type) : uncontrolledCode;
 
   const commit = (next: string[]) => {
-    setCode(next);
+    if (value === undefined) setUncontrolledCode(next);
     onCodeChange?.(next.join(""));
   };
 
@@ -156,7 +156,7 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: "row",
     justifyContent: "center",
-    gap: 16,
+    gap: 10,
     width: "100%",
   },
   input: {
@@ -165,6 +165,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingVertical: 13,
     textAlign: "center",
-    fontSize: 24,
+    fontSize: 16,
   },
 });

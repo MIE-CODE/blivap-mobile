@@ -1,5 +1,6 @@
 import { store } from "@/../stores";
 import { AnimatedSplashOverlay } from "@/components/animated-icon";
+import { AppToast } from "@/components/app-toast";
 import { AuthProvider } from "@/components/auth-provider";
 import { useTheme } from "@/hooks/use-theme";
 import {
@@ -18,7 +19,6 @@ import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import Toast from "react-native-toast-message";
 import { Provider } from "react-redux";
 
 // Keep native splash visible until fonts are ready + animated overlay takes over.
@@ -56,7 +56,7 @@ export default function RootLayout() {
           />
         </AuthProvider>
         <AnimatedSplashOverlay />
-        <Toast />
+        <AppToast />
       </GestureHandlerRootView>
     </Provider>
   );

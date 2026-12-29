@@ -9,7 +9,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { Modal, Pressable, TextInput } from "react-native";
 
-export default function resolved() {
+export default function Resolved() {
   const [isActive, setIsActive] = useState(0);
   const items = [50000, 100000, 150000, 200000, 250000, 300000];
   const [value, setValue] = useState(items[isActive]);
@@ -39,7 +39,7 @@ export default function resolved() {
           style={{
             height: "40%",
             marginTop: "auto",
-            backgroundColor: "white",
+            backgroundColor: theme.card,
             borderRadius: 20,
             paddingVertical: 16,
             paddingHorizontal: 36,
@@ -56,7 +56,7 @@ export default function resolved() {
           justifyContent: "space-between",
         }}
       >
-        <Arrow color="black" onPress={() => router.back()} />
+        <Arrow color={theme.text} onPress={() => router.back()} />
 
         <ThemedText>Withdraw To Bank Account</ThemedText>
         <Spacer width={40} />
@@ -93,12 +93,9 @@ export default function resolved() {
       <Spacer width={23} />
       <ThemedView
         style={{
-          shadowOffset: { width: 0, height: 0 },
-          shadowRadius: 2,
-          shadowColor: "#00000026",
-          backgroundColor: "white",
+          boxShadow: "0px 0px 2px #00000026",
+          backgroundColor: theme.card,
           elevation: 4,
-          shadowOpacity: 1,
           paddingVertical: 21,
           paddingHorizontal: 15,
           borderRadius: 10,
@@ -116,7 +113,11 @@ export default function resolved() {
         </ThemedText>
         <Spacer height={38} />
         <TextInput
-          style={{ fontSize: 20, fontFamily: Fonts.poppins.medium }}
+          style={{
+            fontSize: 20,
+            fontFamily: Fonts.poppins.medium,
+            color: theme.text,
+          }}
           value={`N ${value.toLocaleString()}.00`}
         />
         <Spacer height={24} />
@@ -128,7 +129,7 @@ export default function resolved() {
                 paddingHorizontal: 16,
                 paddingVertical: 10,
                 borderRadius: 10,
-                backgroundColor: isActive === i ? theme.primary : "#F6F6F6",
+                backgroundColor: isActive === i ? theme.primary : theme.muted,
                 width: "31%",
               }}
               onPress={() => changeValue(i)}
@@ -137,7 +138,7 @@ export default function resolved() {
                 style={{
                   fontSize: 12,
                   fontWeight: 500,
-                  color: isActive === i ? "white" : "#6B7280",
+                  color: isActive === i ? "white" : theme.textSecondary,
                   textAlign: "center",
                 }}
               >

@@ -4,6 +4,7 @@ import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { Colors, Fonts } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
+import { shadowStyle } from "@/utils/shadow";
 import { Feather } from "@expo/vector-icons";
 import { ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet } from "react-native";
@@ -93,7 +94,20 @@ export const TransactionResultScreen = ({
           </ThemedText>
         </ThemedView>
 
-        <ThemedView style={[styles.summaryCard, { shadowColor: theme.text }]}>
+        <ThemedView
+          style={[
+            styles.summaryCard,
+            {
+              backgroundColor: theme.card,
+              ...shadowStyle({
+                color: theme.shadow,
+                offsetY: 1,
+                opacity: 0.08,
+                radius: 4,
+              }),
+            },
+          ]}
+        >
           <ThemedText
             style={[styles.summaryTitle, { color: Colors.softPrimary }]}
           >
@@ -211,10 +225,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 16,
     gap: 12,
-    shadowOffset: { height: 1, width: 0 },
-    shadowOpacity: 0.08,
     elevation: 2,
-    shadowRadius: 4,
   },
   summaryTitle: {
     fontFamily: Fonts.inter.bold,

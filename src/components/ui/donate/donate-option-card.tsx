@@ -4,6 +4,7 @@ import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { Fonts } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
+import { shadowStyle } from "@/utils/shadow";
 import { Feather } from "@expo/vector-icons";
 import { Pressable, StyleSheet } from "react-native";
 import { DonateColors } from "./donate-colors";
@@ -71,22 +72,25 @@ export function DonateOptionCard({
           isBlood
             ? {
                 backgroundColor: theme.primary,
-                shadowColor: DonateColors.cardShadow,
-                shadowOffset: { width: 0, height: 4 },
-                shadowOpacity: 1,
-                shadowRadius: 12,
+                ...shadowStyle({
+                  color: DonateColors.cardShadow,
+                  offsetY: 4,
+                  radius: 12,
+                }),
                 elevation: 6,
                 borderWidth: selected ? 2 : 0,
                 borderColor: selected ? "#FFFFFF" : "transparent",
               }
             : {
-                backgroundColor: theme.background === "#F9FAFB" ? "#FFFFFF" : theme.background,
+                backgroundColor: theme.card,
                 borderWidth: selected ? 2 : 1,
                 borderColor: selected ? accentColor : accentColor,
-                shadowColor: theme.text,
-                shadowOffset: { width: 0, height: 2 },
-                shadowOpacity: 0.06,
-                shadowRadius: 8,
+                ...shadowStyle({
+                  color: theme.text,
+                  offsetY: 2,
+                  opacity: 0.06,
+                  radius: 8,
+                }),
                 elevation: 2,
               },
         ]}

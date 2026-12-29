@@ -8,8 +8,12 @@ import { ProfileSettingsItem } from "@/components/ui/profile/profile-settings-it
 import { ProfileStatCard } from "@/components/ui/profile/profile-stat-card";
 import { Fonts } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
-import { router } from "expo-router";
+import { openRoute } from "@/utils/open-route";
+import { shadowStyle } from "@/utils/shadow";
+import { useEffect, useState } from "react";
 import { Image, ScrollView, StyleSheet } from "react-native";
+import { ApiError } from "../../../services/fetcher";
+import { $api } from "../../../services/api-client";
 import { useAppSelector } from "../../../stores/hooks";
 
 const SETTINGS_ITEMS = [
@@ -43,11 +47,41 @@ const SETTINGS_ITEMS = [
     icon: "help-circle" as const,
     href: "/settings/help-support",
   },
-];
+] as const;
 
 export default function Profile() {
   const { user } = useAppSelector((s) => s.auth);
   const theme = useTheme();
+  const [bloodType, setBloodType] = useState("Not registered");
+  const [completedDonations, setCompletedDonations] = useState("0");
+
+  useEffect(() => {
+    let active = true;
+    void $api.donors
+      .me()
+      .then((res) => {
+        if (!active || !res.data) return;
+        const profile = res.data;
+        const type = profile.bloodType;
+        if (typeof type === "string" && type) setBloodType(`${type} Blood Group`);
+        const reliability = profile.reliability;
+        const completed =
+          reliability &&
+          typeof reliability === "object" &&
+          "completedBookings" in reliability
+            ? Number(reliability.completedBookings)
+            : null;
+        if (completed != null && Number.isFinite(completed)) {
+          setCompletedDonations(String(completed));
+        }
+      })
+      .catch((error) => {
+        if (error instanceof ApiError && error.status === 404) return;
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const displayName =
     [user?.firstname, user?.lastname].filter(Boolean).join(" ") || "Will";
@@ -77,13 +111,13 @@ export default function Profile() {
             style={[styles.bloodGroupBadge, { backgroundColor: theme.primary }]}
           >
             <ThemedText style={styles.bloodGroupText}>
-              O+ Blood Group
+              {bloodType}
             </ThemedText>
           </ThemedView>
         </ThemedView>
 
         <ThemedView style={styles.statsRow}>
-          <ProfileStatCard value="12" label="Total Donations" />
+          <ProfileStatCard value={completedDonations} label="Total Donations" />
           <ProfileStatCard
             value="2,500"
             label="Blood Points"
@@ -103,14 +137,27 @@ export default function Profile() {
           >
             ACCOUNT SETTINGS
           </ThemedText>
-          <ThemedView style={[styles.settingsCard, { shadowColor: theme.text }]}>
+          <ThemedView
+            style={[
+              styles.settingsCard,
+              {
+                backgroundColor: theme.card,
+                ...shadowStyle({
+                  color: theme.shadow,
+                  offsetY: 1,
+                  opacity: 0.08,
+                  radius: 4,
+                }),
+              },
+            ]}
+          >
             {SETTINGS_ITEMS.map((item, index) => (
               <ProfileSettingsItem
                 key={item.label}
                 label={item.label}
                 icon={item.icon}
                 showDivider={index < SETTINGS_ITEMS.length - 1}
-                onPress={() => router.push(item.href)}
+                onPress={() => openRoute(item.href)}
               />
             ))}
           </ThemedView>
@@ -119,7 +166,7 @@ export default function Profile() {
         <Button
           variant="outline"
           size="large"
-          onPress={() => router.push("/settings/logout")}
+          onPress={() => openRoute("/settings/logout")}
           style={{
             borderColor: theme.primary,
             backgroundColor: "transparent",
@@ -187,9 +234,6 @@ const styles = StyleSheet.create({
     backgroundColor: "#ffffff",
     borderRadius: 16,
     overflow: "hidden",
-    shadowOffset: { height: 1, width: 0 },
-    shadowOpacity: 0.08,
     elevation: 2,
-    shadowRadius: 4,
   },
 });

@@ -8,8 +8,9 @@ import { WalletAmountCard } from "@/components/ui/wallet/wallet-amount-card";
 import { Fonts } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { formatNaira, parseAmountInput } from "@/utils/currency";
+import { shadowStyle } from "@/utils/shadow";
 import { Feather } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { openRoute } from "@/utils/open-route";
 import { useState } from "react";
 import { ScrollView, StyleSheet, TextInput } from "react-native";
 
@@ -33,11 +34,11 @@ export default function AddMoney() {
     const params = { amount: String(amount) };
 
     if (paymentMethod === "card") {
-      router.push({ pathname: "/card-payment", params });
+      openRoute({ pathname: "/card-payment", params });
       return;
     }
 
-    router.push({ pathname: "/bank-transfer", params });
+    openRoute({ pathname: "/bank-transfer", params });
   };
 
   return (
@@ -52,7 +53,20 @@ export default function AddMoney() {
           amount={WALLET_BALANCE}
         />
 
-        <ThemedView style={[styles.amountCard, { shadowColor: theme.text }]}>
+        <ThemedView
+          style={[
+            styles.amountCard,
+            {
+              backgroundColor: theme.card,
+              ...shadowStyle({
+                color: theme.shadow,
+                offsetY: 1,
+                opacity: 0.08,
+                radius: 4,
+              }),
+            },
+          ]}
+        >
           <ThemedText
             type="xSmall"
             style={{ color: theme.textSecondary }}
@@ -131,10 +145,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 16,
     gap: 8,
-    shadowOffset: { height: 1, width: 0 },
-    shadowOpacity: 0.08,
     elevation: 2,
-    shadowRadius: 4,
   },
   amountInput: {
     fontFamily: Fonts.inter.bold,

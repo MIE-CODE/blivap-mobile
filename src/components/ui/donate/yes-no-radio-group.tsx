@@ -2,7 +2,6 @@ import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { Fonts } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
-import { Feather } from "@expo/vector-icons";
 import { Pressable, StyleSheet } from "react-native";
 
 export type YesNoAnswer = "yes" | "no" | null;
@@ -30,7 +29,7 @@ function RadioOption({
           styles.radio,
           selected
             ? { borderColor: theme.primary, backgroundColor: theme.primary }
-            : { borderColor: "#D1D5DB" },
+            : { borderColor: theme.hairline },
         ]}
       >
         {selected ? <ThemedView style={styles.radioInner} /> : null}

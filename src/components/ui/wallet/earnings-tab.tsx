@@ -3,9 +3,13 @@ import { Line } from "@/components/themed-line";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { EarningHistoryCard } from "@/components/ui/wallet/earning-history-card";
-import { Colors, Fonts } from "@/constants/theme";
+import { Fonts } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
+import { shadowStyle } from "@/utils/shadow";
+import { parseWelfareWallet, WelfareWalletEntry } from "@/utils/welfare";
+import { useEffect, useState } from "react";
 import { Pressable, StyleSheet } from "react-native";
+import { $api } from "../../../../services/api-client";
 
 const EARNINGS_SUMMARY = {
   total: 150_000,
@@ -55,7 +59,7 @@ const StatColumn = ({ label, amount, showDivider }: StatColumnProps) => {
         styles.statColumn,
         showDivider && {
           borderRightWidth: 1,
-          borderRightColor: Colors.gray[5],
+          borderRightColor: theme.hairline,
         },
       ]}
     >
@@ -80,10 +84,39 @@ const StatColumn = ({ label, amount, showDivider }: StatColumnProps) => {
 
 export const EarningsTab = () => {
   const theme = useTheme();
+  const [welfareEntries, setWelfareEntries] = useState<WelfareWalletEntry[]>(
+    [],
+  );
+
+  useEffect(() => {
+    let active = true;
+    void $api.welfare
+      .wallet()
+      .then((res) => {
+        if (!active) return;
+        setWelfareEntries(parseWelfareWallet(res).entries);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <ThemedView>
-      <ThemedView style={[styles.summaryCard, { shadowColor: theme.text }]}>
+      <ThemedView
+        style={[
+          styles.summaryCard,
+          {
+            backgroundColor: theme.card,
+            ...shadowStyle({
+              color: theme.shadow,
+              opacity: 0.15,
+              radius: 4,
+            }),
+          },
+        ]}
+      >
         <ThemedText
           type="xSmallSemiBold"
           style={[styles.totalLabel, { color: theme.textSecondary }]}
@@ -95,7 +128,7 @@ export const EarningsTab = () => {
         </ThemedText>
         <Line
           strokeWidth={1}
-          strokeColor={Colors.gray[5]}
+          strokeColor={theme.hairline}
           style={{ marginVertical: 16 }}
         />
         <ThemedView style={styles.statsRow}>
@@ -141,15 +174,30 @@ export const EarningsTab = () => {
       <Spacer height={12} />
 
       <ThemedView style={styles.historyList}>
-        {EARNING_HISTORY.map((item) => (
-          <EarningHistoryCard
-            key={item.id}
-            title={item.title}
-            subtitle={item.subtitle}
-            date={item.date}
-            amount={item.amount}
-          />
-        ))}
+        {welfareEntries.length
+          ? welfareEntries.map((entry) => (
+              <EarningHistoryCard
+                key={entry.bookingId}
+                title={entry.label}
+                subtitle="Eligible donor expenses"
+                date={
+                  entry.createdAt
+                    ? new Date(entry.createdAt).toLocaleString()
+                    : ""
+                }
+                amount={entry.amountKobo / 100}
+                status="Welfare reimbursement"
+              />
+            ))
+          : EARNING_HISTORY.map((item) => (
+              <EarningHistoryCard
+                key={item.id}
+                title={item.title}
+                subtitle={item.subtitle}
+                date={item.date}
+                amount={item.amount}
+              />
+            ))}
       </ThemedView>
     </ThemedView>
   );
@@ -161,10 +209,7 @@ const styles = StyleSheet.create({
     padding: 16,
     borderRadius: 10,
     backgroundColor: "#ffffff",
-    shadowOffset: { height: 0, width: 0 },
-    shadowOpacity: 0.15,
     elevation: 4,
-    shadowRadius: 4,
   },
   totalLabel: {
     textTransform: "uppercase",
