@@ -1,6 +1,4 @@
-import AppleIcon from "@/assets/icons/apple.svg";
-import FacebookIcon from "@/assets/icons/facebook.svg";
-import GoogleIcon from "@/assets/icons/google.svg";
+import { SocialAuthButtons } from "@/components/auth/social-auth-buttons";
 import { Button } from "@/components/button";
 import { Spacer } from "@/components/spacer";
 import { ThemedInput } from "@/components/themed-input";
@@ -11,11 +9,11 @@ import { useAuth } from "@/hooks/use-auth";
 import { useTheme } from "@/hooks/use-theme";
 import { Link } from "expo-router";
 import { Formik } from "formik";
-import { Pressable, StyleSheet } from "react-native";
+import { StyleSheet } from "react-native";
 import { LoginSchema } from "../../../schemas/auth.schema";
 
 export function LoginScreen() {
-  const { login, loading, signInWithSocial } = useAuth();
+  const { login, loading } = useAuth();
   const theme = useTheme();
 
   return (
@@ -107,52 +105,12 @@ export function LoginScreen() {
         <ThemedSeparator thickness={0.5} color={theme.hairline} width="25%" />
       </ThemedView>
       <Spacer height={16} />
-      <ThemedView style={styles.socialButtonsContainer}>
-        <Pressable
-          accessibilityLabel="Continue with Facebook"
-          disabled={loading}
-          onPress={() => {
-            void signInWithSocial("facebook");
-          }}
-          style={[
-            styles.socialButton,
-            { paddingHorizontal: 16, paddingVertical: 13.9 },
-          ]}
-        >
-          <FacebookIcon />
-        </Pressable>
-        <Pressable
-          accessibilityLabel="Continue with Google"
-          disabled={loading}
-          onPress={() => {
-            void signInWithSocial("google");
-          }}
-          style={[
-            styles.socialButton,
-            { paddingHorizontal: 17, paddingVertical: 8 },
-          ]}
-        >
-          <GoogleIcon />
-        </Pressable>
-        <Pressable
-          accessibilityLabel="Continue with Apple"
-          disabled={loading}
-          onPress={() => {
-            void signInWithSocial("apple");
-          }}
-          style={[
-            styles.socialButton,
-            { paddingHorizontal: 18.5, paddingVertical: 14 },
-          ]}
-        >
-          <AppleIcon color={theme.text} />
-        </Pressable>
-      </ThemedView>
+      <SocialAuthButtons disabled={loading} />
       <Spacer height={24} />
       <ThemedText
         style={{ textAlign: "center", fontSize: 12, fontWeight: 500 }}
       >
-        Already have an account?{" "}
+        Don&apos;t have an account?{" "}
         <Link href="/register" style={{ color: theme.link }}>
           Sign Up
         </Link>
@@ -175,18 +133,5 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 9,
     marginHorizontal: 46,
-  },
-  socialButtonsContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 24,
-  },
-  socialButton: {
-    borderWidth: 0.5,
-    borderColor: "#6B728080",
-    borderRadius: 100,
-    alignItems: "center",
-    justifyContent: "center",
   },
 });

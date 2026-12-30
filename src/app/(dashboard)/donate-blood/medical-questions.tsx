@@ -12,7 +12,7 @@ import {
 import { Fonts } from "@/constants/theme";
 import { parseGeneratedQuestionnaire } from "@/utils/questionnaire";
 import { getErrorMessage } from "../../../../utils/lib";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, useWindowDimensions } from "react-native";
 import Toast from "react-native-toast-message";
@@ -49,7 +49,20 @@ function eligibilityFromAnswer(body: unknown): string | null {
     : null;
 }
 
+function questionnaireTypeFromParam(type?: string) {
+  if (type === "sperm" || type === "ovary" || type === "sperm_egg_gametes") {
+    return "sperm_egg_gametes";
+  }
+  if (type === "plasma") return "plasma";
+  if (type === "platelets") return "platelets";
+  return "whole_blood";
+}
+
 export default function DonateBloodFlowScreen() {
+  const { type } = useLocalSearchParams<{ type?: string }>();
+  const donationType = questionnaireTypeFromParam(
+    Array.isArray(type) ? type[0] : type,
+  );
   const { width: screenWidth } = useWindowDimensions();
   const contentWidth = screenWidth - 40;
 
@@ -114,7 +127,11 @@ export default function DonateBloodFlowScreen() {
         areaLocation,
         expenseCoverage: draft.expenseCoverage,
       });
-      const generated = await $api.questionnaire.generate("whole_blood");
+      await $api.donors.patchScreeningProfile({
+        primaryDonationType: donationType,
+        activeDonationTypes: [donationType],
+      }).catch(() => undefined);
+      const generated = await $api.questionnaire.generate(donationType);
       const parsed = parseGeneratedQuestionnaire(generated);
       if (!parsed) {
         Toast.show({
@@ -153,11 +170,20 @@ export default function DonateBloodFlowScreen() {
         router.replace("/home");
         return;
       }
-      Toast.show({
-        type: "info",
-        text1: "Your profile didn't pass the check",
-        text2: "Contact support if you want another chance",
-      });
+      try {
+        await $api.donors.requestRetake();
+        Toast.show({
+          type: "info",
+          text1: "Your profile didn't pass the check",
+          text2: "A retake request was sent. Support will follow up.",
+        });
+      } catch {
+        Toast.show({
+          type: "info",
+          text1: "Your profile didn't pass the check",
+          text2: "Contact support if you want another chance",
+        });
+      }
       router.replace("/settings/help-support");
     } catch (error) {
       Toast.show({

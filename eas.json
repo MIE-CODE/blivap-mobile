@@ -6,17 +6,31 @@
   "build": {
     "development": {
       "developmentClient": true,
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": {
+        "GOOGLE_WEB_CLIENT_ID": "935287391630-mcd5b0920cg18doub46uujt7qnonchrq.apps.googleusercontent.com",
+        "FACEBOOK_APP_ID": "2130753024188801",
+        "FACEBOOK_CLIENT_TOKEN": "3d732183024d693547faa613c508ce2e"
+      }
     },
     "preview": {
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": {
+        "GOOGLE_WEB_CLIENT_ID": "935287391630-mcd5b0920cg18doub46uujt7qnonchrq.apps.googleusercontent.com",
+        "FACEBOOK_APP_ID": "2130753024188801",
+        "FACEBOOK_CLIENT_TOKEN": "3d732183024d693547faa613c508ce2e"
+      }
     },
     "production": {
       "autoIncrement": true,
       "env": {
         "EXPO_PUBLIC_API_URL": "https://api.blivap.com",
         "EXPO_PUBLIC_DEVICE_API_URL": "https://api.blivap.com",
-        "EXPO_PUBLIC_APP_ENV": "production"
+        "EXPO_PUBLIC_APP_ENV": "production",
+        "FIREBASE_WEB_APP_ID": "1:935287391630:web:b08cc67c0abbf2090e90df",
+        "GOOGLE_WEB_CLIENT_ID": "935287391630-mcd5b0920cg18doub46uujt7qnonchrq.apps.googleusercontent.com",
+        "FACEBOOK_APP_ID": "2130753024188801",
+        "FACEBOOK_CLIENT_TOKEN": "3d732183024d693547faa613c508ce2e"
       }
     }
   },

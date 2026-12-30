@@ -41,6 +41,7 @@ export interface IUpdateUser {
   lastname?: string;
   email?: string;
   phonenumber?: string;
+  dateOfBirth?: string | null;
 }
 
 export interface IVerifyNin {

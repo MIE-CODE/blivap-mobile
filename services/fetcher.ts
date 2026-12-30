@@ -56,6 +56,47 @@ function logApi(message: string, details?: unknown) {
   console.log(message, details);
 }
 
+function looksLikeHtmlDocument(value: string) {
+  const head = value.trimStart().slice(0, 240).toLowerCase();
+  return (
+    head.startsWith("<!doctype html") ||
+    head.startsWith("<html") ||
+    (head.includes("<html") && head.includes("<body"))
+  );
+}
+
+async function readResponseBody(res: Response): Promise<unknown> {
+  const text = await res.text();
+  if (!text) return null;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return { message: text };
+  }
+}
+
+function errorMessageFromBody(body: unknown, status: number) {
+  const rawMessage =
+    body && typeof body === "object" && "message" in body
+      ? (body as { message?: unknown }).message
+      : null;
+  const joined = Array.isArray(rawMessage)
+    ? rawMessage.filter(Boolean).join(", ")
+    : typeof rawMessage === "string"
+      ? rawMessage
+      : "";
+  if (!joined || looksLikeHtmlDocument(joined)) {
+    if (status === 404 || status === 429 || status === 502 || status === 503) {
+      return "This service is temporarily unavailable. Please try again in a moment.";
+    }
+    if (status >= 500) {
+      return "Something went wrong on the server. Please try again shortly.";
+    }
+    return `Request failed with status ${status}`;
+  }
+  return joined;
+}
+
 if (__DEV__) {
   logApi(`[api] base URL ${config.apiUrl}`);
 }
@@ -75,14 +116,20 @@ export const api = async <T = unknown>(
     body: parseBody(options.body),
   });
 
+  const isFormData =
+    typeof FormData !== "undefined" && options.body instanceof FormData;
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 25000);
   let res: Response;
   try {
     res = await fetch(fullUrl, {
       ...options,
+      signal: options.signal ?? controller.signal,
       headers: {
         Accept: "application/json",
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        "Content-Type": "application/json",
+        ...(isFormData ? {} : { "Content-Type": "application/json" }),
         ...options.headers,
       },
     });
@@ -90,11 +137,16 @@ export const api = async <T = unknown>(
     logApi(`[api] ✕ ${method} ${fullUrl} (${Date.now() - startedAt}ms)`, {
       error: error instanceof Error ? error.message : String(error),
     });
+    if (error instanceof Error && error.name === "AbortError") {
+      throw new ApiError("The request timed out. Please try again.", 0);
+    }
     throw error;
+  } finally {
+    clearTimeout(timeout);
   }
 
   if (!res.ok) {
-    const errorBody = await res.json().catch(() => null);
+    const errorBody = await readResponseBody(res);
     logApi(
       `[api] ← ${method} ${fullUrl} ${res.status} (${Date.now() - startedAt}ms)`,
       redact(errorBody),
@@ -110,16 +162,9 @@ export const api = async <T = unknown>(
       redirectToLogin();
     }
 
-    const rawMessage = errorBody?.message;
-    const message = Array.isArray(rawMessage)
-      ? rawMessage.filter(Boolean).join(", ")
-      : typeof rawMessage === "string"
-        ? rawMessage
-        : `Request failed with status ${res.status}`;
-
-    throw new ApiError(message, res.status);
+    throw new ApiError(errorMessageFromBody(errorBody, res.status), res.status);
   }
-  const data = (await res.json()) as T;
+  const data = (await readResponseBody(res)) as T;
   logApi(
     `[api] ← ${method} ${fullUrl} ${res.status} (${Date.now() - startedAt}ms)`,
     redact(data),

@@ -11,11 +11,49 @@ import { useProductBriefing } from "@/hooks/use-product-briefing";
 import { useTheme } from "@/hooks/use-theme";
 import { openRoute } from "@/utils/open-route";
 import { Image, Pressable, ScrollView } from "react-native";
+import { useEffect, useState } from "react";
+import { $api } from "../../../../services/api-client";
 import { useAppSelector } from "../../../../stores/hooks";
 export default function Home() {
   const { user } = useAppSelector((s) => s.auth);
   const theme = useTheme();
   const { visible: showBriefing, dismissBriefing } = useProductBriefing();
+  const [donorStatus, setDonorStatus] = useState("Checking donor status…");
+
+  useEffect(() => {
+    let active = true;
+    void $api.donors
+      .me()
+      .then((res) => {
+        if (!active) return;
+        const profile = res.data;
+        if (!profile) {
+          setDonorStatus("Not registered as a donor");
+          return;
+        }
+        if (profile.isPermanentDonationBlock === true) {
+          setDonorStatus("Donation currently unavailable");
+          return;
+        }
+        if (profile.isInDonationCooldown === true) {
+          const until =
+            typeof profile.cooldownEndsAt === "string"
+              ? ` until ${new Date(profile.cooldownEndsAt).toLocaleDateString()}`
+              : "";
+          setDonorStatus(`Cooling down${until}`);
+          return;
+        }
+        setDonorStatus(
+          profile.isActiveDonor === true ? "Active donor" : "Donor profile on file",
+        );
+      })
+      .catch(() => {
+        if (active) setDonorStatus("Not registered as a donor");
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <ThemedView
@@ -78,13 +116,42 @@ export default function Home() {
       >
         <WalletWidget />
 
+        <Spacer height={12} />
+        <Pressable onPress={() => openRoute("/donate")}>
+          <ThemedText style={{ color: theme.textSecondary }}>
+            {donorStatus}
+          </ThemedText>
+        </Pressable>
+
         <Spacer height={16} />
         <TabSwitcher>
           <Tab title="Blood Donor">
             <BloodDonorTab />
           </Tab>
-          <Tab title="Sperm Donor">
-            <ThemedText>Sperm Donor</ThemedText>
+          <Tab title="More pathways">
+            <ThemedView style={{ gap: 10 }}>
+              <ThemedText>
+                Register for sperm, egg, plasma, or platelets from Donate.
+              </ThemedText>
+              <ThemedText
+                style={{ color: theme.primary }}
+                onPress={() => openRoute("/donate")}
+              >
+                Open donation pathways
+              </ThemedText>
+              <ThemedText
+                style={{ color: theme.primary }}
+                onPress={() => openRoute("/news")}
+              >
+                Health news
+              </ThemedText>
+              <ThemedText
+                style={{ color: theme.primary }}
+                onPress={() => openRoute("/learn")}
+              >
+                Learn about donation
+              </ThemedText>
+            </ThemedView>
           </Tab>
         </TabSwitcher>
       </ScrollView>

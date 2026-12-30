@@ -10,12 +10,20 @@ import {
 } from "@/components/ui/notifications/notification-card";
 import { Fonts } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
-import { useCallback, useEffect, useState } from "react";
-import { Pressable, ScrollView, StyleSheet } from "react-native";
+import { hasMorePages, listFromResponse } from "@/utils/api-lists";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  Pressable,
+  SectionList,
+  StyleSheet,
+} from "react-native";
 import Toast from "react-native-toast-message";
 import { $api } from "../../../services/api-client";
 import { InAppNotification } from "../../../types/notification";
 import { getErrorMessage } from "../../../utils/lib";
+
+const PAGE_SIZE = 30;
 
 function iconFor(type: string, title: string): NotificationIconType {
   const kind = `${type} ${title}`.toLowerCase();
@@ -84,17 +92,45 @@ function isToday(iso: string) {
   );
 }
 
+function notificationsFromResponse(body: unknown): InAppNotification[] {
+  return listFromResponse(body) as InAppNotification[];
+}
+
+function visibleNotifications(rows: InAppNotification[]) {
+  const seen = new Set<string>();
+  return rows.filter((item) => {
+    if (item.isDeleted === true || seen.has(item.id)) return false;
+    seen.add(item.id);
+    return true;
+  });
+}
+
 export default function Notification() {
   const theme = useTheme();
   const [items, setItems] = useState<InAppNotification[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const skipRef = useRef(0);
+  const loadingMoreRef = useRef(false);
+  const hasNextPageRef = useRef(false);
+
+  const applyPage = useCallback(
+    (batch: InAppNotification[], append: boolean, response: unknown) => {
+      setItems((current) =>
+        visibleNotifications(append ? [...current, ...batch] : batch),
+      );
+      skipRef.current = append ? skipRef.current + batch.length : batch.length;
+      const more = hasMorePages(response, batch.length, PAGE_SIZE);
+      hasNextPageRef.current = more;
+    },
+    [],
+  );
 
   const load = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await $api.notifications.list();
-      const list = Array.isArray(res.data) ? res.data : [];
-      setItems(list.filter((item) => item.isDeleted !== true));
+      const res = await $api.notifications.list({ skip: 0, limit: PAGE_SIZE });
+      applyPage(notificationsFromResponse(res), false, res);
     } catch (error) {
       Toast.show({
         type: "error",
@@ -103,17 +139,37 @@ export default function Notification() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [applyPage]);
+
+  const loadMore = useCallback(async () => {
+    if (loading || loadingMoreRef.current || !hasNextPageRef.current) return;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    try {
+      const res = await $api.notifications.list({
+        skip: skipRef.current,
+        limit: PAGE_SIZE,
+      });
+      applyPage(notificationsFromResponse(res), true, res);
+    } catch (error) {
+      Toast.show({
+        type: "error",
+        text1: getErrorMessage(error, "Could not load more notifications"),
+      });
+    } finally {
+      loadingMoreRef.current = false;
+      setLoadingMore(false);
+    }
+  }, [applyPage, loading]);
 
   useEffect(() => {
     let cancelled = false;
 
     void $api.notifications
-      .list()
+      .list({ skip: 0, limit: PAGE_SIZE })
       .then((res) => {
         if (cancelled) return;
-        const list = Array.isArray(res.data) ? res.data : [];
-        setItems(list.filter((item) => item.isDeleted !== true));
+        applyPage(notificationsFromResponse(res), false, res);
       })
       .catch((error) => {
         if (cancelled) return;
@@ -129,7 +185,7 @@ export default function Notification() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [applyPage]);
 
   const markRead = async (id: string) => {
     setItems((current) =>
@@ -171,9 +227,9 @@ export default function Notification() {
   const today = items.filter((item) => isToday(item.createdAt));
   const earlier = items.filter((item) => !isToday(item.createdAt));
   const sections = [
-    { label: "TODAY", items: today },
-    { label: "EARLIER", items: earlier },
-  ].filter((section) => section.items.length > 0);
+    { label: "TODAY", data: today },
+    { label: "EARLIER", data: earlier },
+  ].filter((section) => section.data.length > 0);
   const hasUnread = items.some((item) => !item.readAt);
 
   return (
@@ -189,59 +245,65 @@ export default function Notification() {
           ))}
         </ThemedView>
       ) : (
-        <ScrollView
+        <SectionList
+          style={styles.list}
+          sections={sections}
+          keyExtractor={(item) => item.id}
+          stickySectionHeadersEnabled={false}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}
-        >
-          {!sections.length ? (
+          onEndReached={() => void loadMore()}
+          onEndReachedThreshold={0.4}
+          ItemSeparatorComponent={() => <Spacer height={10} />}
+          SectionSeparatorComponent={() => <Spacer height={8} />}
+          ListEmptyComponent={
             <ThemedText style={[styles.empty, { color: theme.textSecondary }]}>
               No notifications yet.
             </ThemedText>
-          ) : (
-            sections.map((section) => (
-              <ThemedView key={section.label} style={styles.section}>
-                <ThemedView style={styles.sectionHeader}>
+          }
+          ListFooterComponent={
+            loadingMore ? (
+              <ActivityIndicator
+                color={theme.primary}
+                style={styles.footerSpinner}
+              />
+            ) : null
+          }
+          renderSectionHeader={({ section }) => (
+            <ThemedView style={styles.sectionHeader}>
+              <ThemedText
+                style={[styles.sectionLabel, { color: theme.textSecondary }]}
+              >
+                {section.label}
+              </ThemedText>
+              {section.label === "TODAY" && hasUnread ? (
+                <Pressable onPress={() => void markAllRead()} hitSlop={8}>
                   <ThemedText
-                    style={[
-                      styles.sectionLabel,
-                      { color: theme.textSecondary },
-                    ]}
+                    style={{
+                      color: theme.primary,
+                      fontFamily: Fonts.inter.semiBold,
+                    }}
                   >
-                    {section.label}
+                    Read
                   </ThemedText>
-                  {section.label === "TODAY" && hasUnread ? (
-                    <Pressable onPress={() => void markAllRead()} hitSlop={8}>
-                      <ThemedText
-                        style={{
-                          color: theme.primary,
-                          fontFamily: Fonts.inter.semiBold,
-                        }}
-                      >
-                        Read
-                      </ThemedText>
-                    </Pressable>
-                  ) : null}
-                </ThemedView>
-                <ThemedView style={styles.sectionItems}>
-                  {section.items.map((item) => (
-                    <NotificationCard
-                      key={item.id}
-                      title={item.title}
-                      body={item.body}
-                      timestamp={formatTimestamp(item.createdAt)}
-                      unread={!item.readAt}
-                      iconType={iconFor(item.type, item.title)}
-                      code={meetupCode(item)}
-                      onPress={() => {
-                        if (!item.readAt) void markRead(item.id);
-                      }}
-                    />
-                  ))}
-                </ThemedView>
-              </ThemedView>
-            ))
+                </Pressable>
+              ) : null}
+            </ThemedView>
           )}
-        </ScrollView>
+          renderItem={({ item }) => (
+            <NotificationCard
+              title={item.title}
+              body={item.body}
+              timestamp={formatTimestamp(item.createdAt)}
+              unread={!item.readAt}
+              iconType={iconFor(item.type, item.title)}
+              code={meetupCode(item)}
+              onPress={() => {
+                if (!item.readAt) void markRead(item.id);
+              }}
+            />
+          )}
+        />
       )}
     </ThemedView>
   );
@@ -251,11 +313,12 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  list: {
+    flex: 1,
+  },
   scrollContent: {
     paddingBottom: 24,
-  },
-  section: {
-    marginBottom: 8,
+    flexGrow: 1,
   },
   sectionHeader: {
     flexDirection: "row",
@@ -275,5 +338,8 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginTop: 40,
     fontFamily: Fonts.inter.regular,
+  },
+  footerSpinner: {
+    marginVertical: 16,
   },
 });

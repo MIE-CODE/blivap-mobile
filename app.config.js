@@ -98,19 +98,24 @@ config.plugins = (config.plugins || []).map((plugin) => {
 config.plugins.push("@react-native-firebase/auth");
 config.plugins.push("expo-apple-authentication");
 
-const reversedClientId = plistString(
-  iosPlist && fs.existsSync(iosPlist) ? iosPlist : localIosPlist,
-  "REVERSED_CLIENT_ID",
-);
+const resolvedIosPlist =
+  iosPlist && fs.existsSync(iosPlist) ? iosPlist : localIosPlist;
+const reversedClientId = plistString(resolvedIosPlist, "REVERSED_CLIENT_ID");
+const iosClientId = plistString(resolvedIosPlist, "CLIENT_ID");
 if (reversedClientId) {
   config.plugins.push([
     "@react-native-google-signin/google-signin",
     { iosUrlScheme: reversedClientId },
   ]);
+} else {
+  console.warn(
+    "[config] GoogleService-Info.plist is missing REVERSED_CLIENT_ID — Google sign-in URL scheme will not be registered.",
+  );
 }
 
 const facebookAppId = process.env.FACEBOOK_APP_ID || "";
 const facebookClientToken = process.env.FACEBOOK_CLIENT_TOKEN || "";
+const firebaseApiKey = plistString(resolvedIosPlist, "API_KEY");
 if (facebookAppId && facebookClientToken) {
   config.plugins.push([
     "react-native-fbsdk-next",
@@ -129,8 +134,13 @@ if (facebookAppId && facebookClientToken) {
 config.extra = {
   ...(config.extra || {}),
   googleWebClientId: process.env.GOOGLE_WEB_CLIENT_ID || null,
+  googleIosClientId: iosClientId || process.env.GOOGLE_IOS_CLIENT_ID || null,
+  firebaseApiKey: firebaseApiKey || process.env.FIREBASE_API_KEY || null,
   facebookAppId: facebookAppId || null,
   facebookClientToken: facebookClientToken || null,
+  facebookContinueUri:
+    process.env.FACEBOOK_CONTINUE_URI ||
+    "https://blivap.web.app/facebook-auth.html",
 };
 
 module.exports = { expo: config };

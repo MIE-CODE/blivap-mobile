@@ -26,6 +26,36 @@ export default () => {
         },
       );
     },
+    async verifyQr(
+      sessionId: string,
+      token: string,
+    ): Promise<IResponse<unknown>> {
+      return await api(
+        `/meetups/${encodeURIComponent(sessionId)}/verify-qr`,
+        {
+          method: "POST",
+          body: JSON.stringify({ token }),
+        },
+      );
+    },
+    async complete(sessionId: string): Promise<IResponse<unknown>> {
+      return await api(
+        `/meetups/${encodeURIComponent(sessionId)}/complete`,
+        { method: "PATCH" },
+      );
+    },
+    async report(
+      sessionId: string,
+      payload: { reason: string; details?: string },
+    ): Promise<IResponse<unknown>> {
+      return await api(
+        `/meetups/${encodeURIComponent(sessionId)}/report`,
+        {
+          method: "POST",
+          body: JSON.stringify(payload),
+        },
+      );
+    },
     async requesterConfirm(sessionId: string): Promise<IResponse<unknown>> {
       return await api(
         `/meetups/${encodeURIComponent(sessionId)}/requester-confirm`,

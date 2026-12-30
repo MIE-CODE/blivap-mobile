@@ -10,7 +10,7 @@ import { Fonts } from "@/constants/theme";
 import { useAuth } from "@/hooks/use-auth";
 import { useTheme } from "@/hooks/use-theme";
 import { shadowStyle } from "@/utils/shadow";
-import { Redirect } from "expo-router";
+import { Href, Redirect, useLocalSearchParams } from "expo-router";
 import { Formik } from "formik";
 import { ScrollView, StyleSheet } from "react-native";
 import {
@@ -23,6 +23,19 @@ export default function VerifyIdentityScreen() {
   const theme = useTheme();
   const { user } = useAppSelector((s) => s.auth);
   const { verifyNin, loading } = useAuth();
+  const { donorId, type } = useLocalSearchParams<{
+    donorId?: string;
+    type?: string;
+  }>();
+  const nextDonorId = Array.isArray(donorId) ? donorId[0] : donorId;
+  const donationType = Array.isArray(type) ? type[0] : type;
+  const nextAfterVerify = (
+    nextDonorId
+      ? `/schedule-appointment?donorId=${encodeURIComponent(nextDonorId)}`
+      : donationType
+        ? `/donate-blood/medical-questions?type=${encodeURIComponent(donationType)}`
+        : "/donate-blood/medical-questions"
+  ) as Href;
 
   const initialValues: VerifyIdentityValues = {
     nin: "",
@@ -32,10 +45,10 @@ export default function VerifyIdentityScreen() {
 
   const handleSubmit = async (values: VerifyIdentityValues) => {
     if (values.residence === "abroad") return;
-    await verifyNin({ nin: values.nin });
+    await verifyNin({ nin: values.nin }, nextAfterVerify);
   };
   if (user?.nationalIdentificationNumberVerified)
-    return <Redirect href="/donate-blood/medical-questions" />;
+    return <Redirect href={nextAfterVerify} />;
   return (
     <ThemedView safe style={styles.container}>
       <Header title="Verify Identity" />

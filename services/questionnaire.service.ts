@@ -30,5 +30,16 @@ export default () => {
         },
       );
     },
+    async mine(): Promise<IResponse<unknown>> {
+      return await api("/questionnaire/my", { method: "GET" });
+    },
+    async regenerate(
+      questionnaireId: string,
+    ): Promise<IResponse<Record<string, unknown>>> {
+      return await api(
+        `/questionnaire/${encodeURIComponent(questionnaireId)}/regenerate`,
+        { method: "POST" },
+      );
+    },
   };
 };

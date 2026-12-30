@@ -12,6 +12,14 @@ export type HeaderProps = {
   titleStyle?: StyleProp<TextStyle>;
   right?: ReactNode;
 };
+function goBackOrHome() {
+  if (router.canGoBack()) {
+    router.back();
+    return;
+  }
+  router.replace("/home");
+}
+
 export const Header = ({ title, onBack, titleStyle, right }: HeaderProps) => (
   <ThemedView
     style={{
@@ -21,7 +29,7 @@ export const Header = ({ title, onBack, titleStyle, right }: HeaderProps) => (
       marginVertical: 12,
     }}
   >
-    <BackBtn onPress={onBack ? onBack : () => router.back()} />
+    <BackBtn onPress={onBack ? onBack : goBackOrHome} />
     <ThemedText
       style={[{ fontSize: 18, fontFamily: Fonts.inter.bold }, titleStyle]}
     >

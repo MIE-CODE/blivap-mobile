@@ -7,6 +7,7 @@ export const PersonalInformationSchema = Yup.object({
     .min(11, "Invalid Phone number")
     .required("Phone number is required"),
   email: Yup.string().email("Invalid email").required("Email is required"),
+  dateOfBirth: Yup.string().required("Date of birth is required"),
 });
 
 export type PersonalInformationValues = Yup.InferType<

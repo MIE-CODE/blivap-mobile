@@ -17,7 +17,7 @@ export default function WithdrawSuccess() {
 
   const handleShare = async () => {
     await Share.share({
-      message: `Withdrawal successful! ${formattedAmount} sent to Guaranty Trust Bank. Reference: TXN-2026082800123`,
+      message: `Withdrawal successful! ${formattedAmount} sent to your saved bank account.`,
     });
   };
 

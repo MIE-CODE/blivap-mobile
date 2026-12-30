@@ -107,5 +107,33 @@ export default () => {
         method: "PATCH",
       });
     },
+    async report(
+      id: string,
+      payload: { reason: string; details?: string },
+    ): Promise<IResponse<unknown>> {
+      return await api(`/bookings/${encodeURIComponent(id)}/report`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      });
+    },
+    async submitRating(
+      bookingId: string,
+      payload: { score: number; comment?: string },
+    ): Promise<IResponse<unknown>> {
+      return await api(`/bookings/${encodeURIComponent(bookingId)}/rating`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+    },
+    async meetupCareQuote(params: {
+      donorId: string;
+      hospitalId?: string;
+    }): Promise<IResponse<unknown>> {
+      const query = new URLSearchParams({ donorId: params.donorId });
+      if (params.hospitalId) query.set("hospitalId", params.hospitalId);
+      return await api(`/bookings/meetup-care-quote?${query.toString()}`, {
+        method: "GET",
+      });
+    },
   };
 };

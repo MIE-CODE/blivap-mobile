@@ -10,28 +10,8 @@ import { useTheme } from "@/hooks/use-theme";
 import { Feather } from "@expo/vector-icons";
 import { Linking, Pressable, StyleSheet } from "react-native";
 
-const FAQ_ITEMS = [
-  {
-    question: "How often can I donate whole blood?",
-    answer:
-      "You can donate whole blood every 56 days. Platelet donations can be made more frequently, typically every 7 days up to 24 times per year.",
-  },
-  {
-    question: "What should I eat before donating?",
-    answer:
-      "Eat a healthy, low-fat meal and stay well-hydrated. Avoid fatty foods before donation as they can affect test results.",
-  },
-  {
-    question: "Can I donate if I recently got a tattoo?",
-    answer:
-      "In most states, yes, as long as the tattoo was applied in a licensed facility and has fully healed.",
-  },
-  {
-    question: "How long does a donation take?",
-    answer:
-      "The entire process takes about an hour, but the actual blood draw usually lasts 8 to 10 minutes.",
-  },
-];
+import { FAQ_ITEMS } from "@/constants/content";
+import { openRoute } from "@/utils/open-route";
 
 export default function HelpSupport() {
   const theme = useTheme();
@@ -86,8 +66,14 @@ export default function HelpSupport() {
         </SettingsCard>
       </ThemedView>
 
-      <Button size="large" onPress={() => {}}>
-        Report a Problem
+      <Button size="large" onPress={() => openRoute("/support-chat")}>
+        Chat with support
+      </Button>
+      <Button variant="outline" size="large" onPress={() => openRoute("/contact")}>
+        Send a message
+      </Button>
+      <Button variant="outline" size="large" onPress={() => openRoute("/faq")}>
+        More FAQs
       </Button>
     </SettingsScreenLayout>
   );
