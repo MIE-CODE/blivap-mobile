@@ -4,9 +4,10 @@ import { SettingsScreenLayout } from "@/components/ui/settings/settings-screen-l
 import { usePersonalInformation } from "@/hooks/use-personal-information";
 import { Formik } from "formik";
 import { PersonalInformationSchema } from "../../../../schemas/settings.schema";
+import { MeetupCareSettings } from "@/components/ui/settings/meetup-care-settings";
 
 export default function PersonalInformation() {
-  const { initialValues, dateOfBirth, loading, savePersonalInformation } =
+  const { initialValues, loading, savePersonalInformation } =
     usePersonalInformation();
 
   return (
@@ -20,6 +21,7 @@ export default function PersonalInformation() {
         handleSubmit,
         handleChange,
         handleBlur,
+        setFieldValue,
         touched,
         errors,
         values,
@@ -73,9 +75,11 @@ export default function PersonalInformation() {
           <ThemedDatePicker
             label="Date of Birth"
             placeholder="Not set"
-            value={dateOfBirth || null}
-            disabled
+            value={values.dateOfBirth || null}
+            onChange={(iso) => setFieldValue("dateOfBirth", iso.slice(0, 10))}
+            error={touched.dateOfBirth && errors.dateOfBirth}
           />
+          <MeetupCareSettings />
         </SettingsScreenLayout>
       )}
     </Formik>

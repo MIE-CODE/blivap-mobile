@@ -34,6 +34,14 @@ export default () => {
       const suffix = qs ? `?${qs}` : "";
       return await api(`/donors${suffix}`, { method: "GET" });
     },
+    async getById(id: string): Promise<IResponse<unknown>> {
+      return await api(`/donors/${encodeURIComponent(id)}`, { method: "GET" });
+    },
+    async ratings(id: string): Promise<IResponse<unknown>> {
+      return await api(`/donors/${encodeURIComponent(id)}/ratings`, {
+        method: "GET",
+      });
+    },
     async me(): Promise<IResponse<Record<string, unknown>>> {
       return await api("/donors/me", { method: "GET" });
     },
@@ -51,6 +59,27 @@ export default () => {
     }): Promise<IResponse<Record<string, unknown>>> {
       return await api("/donors/request-activation", {
         method: "POST",
+        body: JSON.stringify(payload),
+      });
+    },
+    async requestRetake(): Promise<IResponse<unknown>> {
+      return await api("/donors/request-retake", { method: "POST" });
+    },
+    async saveMeetupCare(payload: {
+      coverage: "self" | "requester";
+      items: string[];
+    }): Promise<IResponse<unknown>> {
+      return await api("/donors/me/meetup-care", {
+        method: "PUT",
+        body: JSON.stringify(payload),
+      });
+    },
+    async patchScreeningProfile(payload: {
+      activeDonationTypes?: string[];
+      primaryDonationType?: string;
+    }): Promise<IResponse<unknown>> {
+      return await api("/donors/screening-profile", {
+        method: "PATCH",
         body: JSON.stringify(payload),
       });
     },

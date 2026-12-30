@@ -1,7 +1,7 @@
 import { getPostAuthRoute } from "@/utils/auth-routes";
 import { openRoute } from "@/utils/open-route";
 import { toE164Phone } from "@/utils/phone";
-import { useRouter } from "expo-router";
+import { Href, useRouter } from "expo-router";
 
 import { useState } from "react";
 import Toast from "react-native-toast-message";
@@ -9,6 +9,8 @@ import { $api } from "../../services/api-client";
 import {
   firebaseIdToken,
   isSocialCancelled,
+  signOutSocialProviders,
+  socialAuthErrorMessage,
   SocialProvider,
 } from "../../services/social-auth";
 import { clearAuthToken, saveAuthToken } from "../../services/auth-storage";
@@ -46,7 +48,10 @@ export const useAuth = () => {
     }
   };
 
-  const verifyNin = async (payload: IVerifyNin) => {
+  const verifyNin = async (
+    payload: IVerifyNin,
+    nextRoute?: Href,
+  ) => {
     try {
       setLoading(true);
       const res = await $api.auth.verifyNin(payload);
@@ -64,7 +69,7 @@ export const useAuth = () => {
         type: "success",
         text1: "Identity verified",
       });
-      openRoute("/donate-blood/medical-questions");
+      openRoute((nextRoute ?? "/donate-blood/medical-questions") as Href);
     } catch (e) {
       Toast.show({
         type: "error",
@@ -80,17 +85,23 @@ export const useAuth = () => {
       setLoading(true);
       const idToken = await firebaseIdToken(provider);
       const res = await $api.auth.social({ idToken });
-      const { user, accessToken: token } = res.data;
+      const user = res.data?.user;
+      const token = res.data?.accessToken;
+      if (!user || !token) {
+        throw new Error("Could not finish signing in. Please try again.");
+      }
+      // Backend creates social users as verified — never send OTP.
+      const socialUser = { ...user, emailVerified: true };
       await saveAuthToken(token);
-      dispatch(setCredentials({ user, token }));
+      dispatch(setCredentials({ user: socialUser, token }));
       registerPushInBackground();
       Toast.show({ type: "success", text1: "Signed In" });
-      router.replace(getPostAuthRoute(user));
+      router.replace(getPostAuthRoute(socialUser));
     } catch (e) {
       if (isSocialCancelled(e)) return;
       Toast.show({
         type: "error",
-        text1: getErrorMessage(e, "Could not sign in"),
+        text1: socialAuthErrorMessage(e) ?? "Could not sign in",
       });
     } finally {
       setLoading(false);
@@ -237,6 +248,7 @@ export const useAuth = () => {
     } catch {
       // Local session still ends if the server token is already invalid.
     }
+    await signOutSocialProviders();
     await clearAuthToken();
     dispatch(logout());
     Toast.show({

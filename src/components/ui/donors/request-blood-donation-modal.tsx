@@ -402,13 +402,7 @@ export const RequestBloodDonationModal = ({
                   setHospitalId(null);
                   setHospitalOpen(true);
                 }}
-                style={[
-      styles.input,
-      { color: theme.text },
-      Platform.OS === "android"
-        ? { includeFontPadding: false, textAlignVertical: "center" }
-        : null,
-    ]}
+                style={[styles.input, { color: theme.text }]}
               />
               {searching && hospitalOpen && !hospitalId ? (
                 <ActivityIndicator size="small" color={theme.primary} />
@@ -650,9 +644,14 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    height: 46,
+    margin: 0,
+    paddingVertical: 0,
+    paddingHorizontal: 0,
     fontFamily: Fonts.inter.medium,
     fontSize: 14,
-    paddingVertical: 12,
+    textAlignVertical: "center",
+    ...(Platform.OS === "android" ? { includeFontPadding: false } : null),
   },
   dot: {
     width: 8,

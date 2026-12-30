@@ -2,7 +2,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { shadowStyle } from "@/utils/shadow";
 import { SimpleLineIcons } from "@expo/vector-icons";
 import { useState } from "react";
-import { Image, StyleSheet } from "react-native";
+import { Image, Pressable, StyleSheet } from "react-native";
 import { Donor } from "../../types/donor";
 import { RequestBloodDonationModal } from "@/components/ui/donors/request-blood-donation-modal";
 import { Button } from "./button";
@@ -11,6 +11,7 @@ import { ThemedIcon } from "./themed-icon";
 import { Skeleton } from "./themed-skeleton";
 import { ThemedText } from "./themed-text";
 import { ThemedView } from "./themed-view";
+import { openRoute } from "@/utils/open-route";
 
 interface Card {
   data?: Donor;
@@ -76,7 +77,12 @@ export const DonorCard = ({ data, skeleton }: Card) => {
     </ThemedView>
   ) : (
     <>
-      <ThemedView
+      <Pressable
+        onPress={() =>
+          data?.id
+            ? openRoute({ pathname: "/donor/[id]", params: { id: data.id } })
+            : undefined
+        }
         style={[
           styles.card,
           {
@@ -203,7 +209,7 @@ export const DonorCard = ({ data, skeleton }: Card) => {
       >
         Request Donation
       </Button>
-      </ThemedView>
+      </Pressable>
 
       <RequestBloodDonationModal
         visible={requestModalVisible}

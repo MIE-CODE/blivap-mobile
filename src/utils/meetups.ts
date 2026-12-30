@@ -40,6 +40,7 @@ export type MeetupEnsureSession = {
 export type ChatMessage = {
   id: string;
   text: string;
+  mediaUrl?: string;
   createdAt?: string;
   roleLabel?: string;
   senderUserId?: string;
@@ -275,14 +276,18 @@ export function parseChatMessages(body: unknown): ChatMessage[] {
     const record = asRecord(item);
     if (!record) return [];
     const text = pickString(record.text ?? record.body ?? record.content ?? record.message);
-    if (!text) return [];
+    const mediaUrl = pickString(
+      record.mediaUrl ?? record.fileUrl ?? record.url ?? record.imageUrl,
+    );
+    if (!text && !mediaUrl) return [];
     const id =
       pickString(record.id ?? record._id ?? record.messageId) ??
-      `${pickString(record.createdAt) ?? ""}-${text.slice(0, 24)}`;
+      `${pickString(record.createdAt) ?? ""}-${(text ?? mediaUrl ?? "").slice(0, 24)}`;
     return [
       {
         id,
-        text,
+        text: text ?? "",
+        mediaUrl: mediaUrl ?? undefined,
         createdAt: pickString(record.createdAt ?? record.created_at) ?? undefined,
         roleLabel:
           pickString(

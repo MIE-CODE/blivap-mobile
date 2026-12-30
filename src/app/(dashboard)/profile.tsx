@@ -3,7 +3,6 @@ import { Header } from "@/components/header";
 import { Spacer } from "@/components/spacer";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
-import { MembershipPassCard } from "@/components/ui/profile/membership-pass-card";
 import { ProfileSettingsItem } from "@/components/ui/profile/profile-settings-item";
 import { ProfileStatCard } from "@/components/ui/profile/profile-stat-card";
 import { Fonts } from "@/constants/theme";
@@ -47,6 +46,51 @@ const SETTINGS_ITEMS = [
     icon: "help-circle" as const,
     href: "/settings/help-support",
   },
+  {
+    label: "News",
+    icon: "file-text" as const,
+    href: "/news",
+  },
+  {
+    label: "About Blivap",
+    icon: "info" as const,
+    href: "/about",
+  },
+  {
+    label: "FAQ",
+    icon: "help-circle" as const,
+    href: "/faq",
+  },
+  {
+    label: "Privacy",
+    icon: "lock" as const,
+    href: "/privacy",
+  },
+  {
+    label: "Terms",
+    icon: "book" as const,
+    href: "/terms",
+  },
+  {
+    label: "Learn",
+    icon: "book-open" as const,
+    href: "/learn",
+  },
+  {
+    label: "Contact",
+    icon: "mail" as const,
+    href: "/contact",
+  },
+  {
+    label: "Waitlist",
+    icon: "smartphone" as const,
+    href: "/waitlist",
+  },
+  {
+    label: "Security disclosure",
+    icon: "shield" as const,
+    href: "/vulnerability",
+  },
 ] as const;
 
 export default function Profile() {
@@ -54,6 +98,8 @@ export default function Profile() {
   const theme = useTheme();
   const [bloodType, setBloodType] = useState("Not registered");
   const [completedDonations, setCompletedDonations] = useState("0");
+  const [reliabilityScore, setReliabilityScore] = useState("—");
+  const [rating, setRating] = useState("—");
 
   useEffect(() => {
     let active = true;
@@ -74,6 +120,22 @@ export default function Profile() {
         if (completed != null && Number.isFinite(completed)) {
           setCompletedDonations(String(completed));
         }
+        const score =
+          reliability &&
+          typeof reliability === "object" &&
+          "score" in reliability
+            ? Number(reliability.score)
+            : Number(profile.reliabilityScore);
+        if (Number.isFinite(score)) setReliabilityScore(String(score));
+        const summary =
+          profile.ratingSummary && typeof profile.ratingSummary === "object"
+            ? (profile.ratingSummary as Record<string, unknown>)
+            : null;
+        const average = Number(summary?.average ?? profile.averageRating);
+        const count = Number(summary?.count ?? profile.ratingCount);
+        if (Number.isFinite(average) && count > 0) {
+          setRating(average.toFixed(1));
+        }
       })
       .catch((error) => {
         if (error instanceof ApiError && error.status === 404) return;
@@ -84,8 +146,8 @@ export default function Profile() {
   }, []);
 
   const displayName =
-    [user?.firstname, user?.lastname].filter(Boolean).join(" ") || "Will";
-  const displayEmail = user?.email ?? "will.iam@donation.com";
+    [user?.firstname, user?.lastname].filter(Boolean).join(" ") || "Member";
+  const displayEmail = user?.email ?? "";
 
   return (
     <ThemedView safe style={styles.container}>
@@ -119,17 +181,12 @@ export default function Profile() {
         <ThemedView style={styles.statsRow}>
           <ProfileStatCard value={completedDonations} label="Total Donations" />
           <ProfileStatCard
-            value="2,500"
-            label="Blood Points"
+            value={reliabilityScore}
+            label="Reliability"
             valueColor={theme.status.success}
           />
-          <ProfileStatCard value="8" label="Lives Saved" />
+          <ProfileStatCard value={rating} label="Rating" />
         </ThemedView>
-
-        <MembershipPassCard
-          tier="Gold Level Donor"
-          description="Unlock exclusive rewards, hospital vouchers, and premium checkout priorities with your active digital wallet tier."
-        />
 
         <ThemedView style={styles.settingsSection}>
           <ThemedText

@@ -1,197 +1,210 @@
-import { Line } from "@/components/themed-line";
+import { Button } from "@/components/button";
+import { Dropdown } from "@/components/dropdown";
 import { ThemedInput } from "@/components/themed-input";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
-import { SettingsCard } from "@/components/ui/settings/settings-toggle-row";
 import { SettingsScreenLayout } from "@/components/ui/settings/settings-screen-layout";
 import { SettingsSectionLabel } from "@/components/ui/settings/settings-section-label";
 import { Fonts } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
+import {
+  parseBankResolveResult,
+  parseWalletBankAccounts,
+  parseWalletBanks,
+} from "@/utils/wallet";
+import { MAX_SAVED_BANK_ACCOUNTS } from "../../../../types/wallet";
 import { Feather } from "@expo/vector-icons";
-import { useState } from "react";
-import { StyleSheet, Switch } from "react-native";
+import { useCallback, useEffect, useState } from "react";
+import { ActivityIndicator, Alert, Pressable, StyleSheet } from "react-native";
+import Toast from "react-native-toast-message";
+import { $api } from "../../../../services/api-client";
+import type { WalletBank, WalletBankAccount } from "../../../../types/wallet";
+import { getErrorMessage } from "../../../../utils/lib";
 
 export default function BankDetails() {
   const theme = useTheme();
-  const [primary, setPrimary] = useState(true);
-  const [form, setForm] = useState({
-    accountHolder: "",
-    bankName: "",
-    accountNumber: "",
-  });
+  const [accounts, setAccounts] = useState<WalletBankAccount[]>([]);
+  const [banks, setBanks] = useState<WalletBank[]>([]);
+  const [accountNumber, setAccountNumber] = useState("");
+  const [bank, setBank] = useState<string | null>(null);
+  const [resolvedName, setResolvedName] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const [accountRes, bankRes] = await Promise.all([
+        $api.wallet.listBankAccounts(),
+        $api.wallet.listBanks(),
+      ]);
+      setAccounts(parseWalletBankAccounts(accountRes));
+      setBanks(parseWalletBanks(bankRes));
+    } catch (error) {
+      Toast.show({
+        type: "error",
+        text1: getErrorMessage(error, "Could not load bank details"),
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void load();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [load]);
+
+  const resolve = async () => {
+    if (accountNumber.replace(/\D/g, "").length < 10) return;
+    try {
+      const res = await $api.wallet.resolveBankAccount({
+        accountNumber: accountNumber.replace(/\D/g, ""),
+        bank: bank ?? undefined,
+      });
+      const parsed = parseBankResolveResult(res);
+      if (!parsed) throw new Error("Could not resolve that account");
+      if ("matches" in parsed) {
+        const first = parsed.matches[0];
+        setResolvedName(first.accountName);
+        setBank(first.bankName);
+        return;
+      }
+      setResolvedName(parsed.accountName);
+      setBank(parsed.bankName);
+    } catch (error) {
+      setResolvedName(null);
+      Toast.show({
+        type: "error",
+        text1: getErrorMessage(error, "Could not resolve account"),
+      });
+    }
+  };
+
+  const save = async () => {
+    if (accounts.length >= MAX_SAVED_BANK_ACCOUNTS) {
+      Toast.show({ type: "error", text1: "You can save up to 3 bank accounts" });
+      return;
+    }
+    try {
+      setSaving(true);
+      await $api.wallet.addBankAccount({
+        accountNumber: accountNumber.replace(/\D/g, ""),
+        bank: bank ?? undefined,
+      });
+      Toast.show({ type: "success", text1: "Bank account saved" });
+      setAccountNumber("");
+      setResolvedName(null);
+      await load();
+    } catch (error) {
+      Toast.show({
+        type: "error",
+        text1: getErrorMessage(error, "Could not save bank account"),
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <SettingsScreenLayout
       title="Bank Details"
-      footerLabel="Save Details"
-      onFooterPress={() => {}}
+      footerLabel="Save account"
+      onFooterPress={() => void save()}
+      footerDisabled={saving || !resolvedName}
+      footerLoading={saving}
     >
-      <ThemedView style={styles.section}>
-        <SettingsSectionLabel title="Active Direct Deposit Account" />
+      {loading ? <ActivityIndicator color={theme.primary} /> : null}
+      {accounts.map((account) => (
         <ThemedView
+          key={account.id}
           style={[
-            styles.activeCard,
+            styles.card,
             { backgroundColor: theme.card, borderColor: theme.hairline },
           ]}
         >
-          <ThemedView style={styles.activeHeader}>
-            <ThemedView style={styles.bankRow}>
-              <ThemedView style={[styles.bankIcon, { backgroundColor: "#FFE2E2" }]}>
-                <Feather name="home" size={16} color={theme.primary} />
-              </ThemedView>
-              <ThemedText style={styles.bankName}>Chase Bank, N.A.</ThemedText>
+          <ThemedView style={styles.row}>
+            <ThemedView style={{ flex: 1, backgroundColor: "transparent" }}>
+              <ThemedText style={styles.bankName}>{account.bankName}</ThemedText>
+              <ThemedText style={{ color: theme.textSecondary }}>
+                {account.accountName} · ****{account.accountNumber.slice(-4)}
+              </ThemedText>
             </ThemedView>
-            <ThemedView style={[styles.primaryBadge, { backgroundColor: "#FFE2E2" }]}>
-              <ThemedText style={[styles.primaryBadgeText, { color: theme.primary }]}>
+            {account.isPrimary ? (
+              <ThemedText style={{ color: theme.primary, fontSize: 11 }}>
                 PRIMARY
               </ThemedText>
-            </ThemedView>
-          </ThemedView>
-          <Line strokeWidth={1} strokeColor={theme.hairline} />
-          <ThemedView style={styles.metaBlock}>
-            <ThemedText style={[styles.metaLabel, { color: theme.textSecondary }]}>
-              ACCOUNT NUMBER
-            </ThemedText>
-            <ThemedText style={styles.metaValue}>•••• •••• •••• 8840</ThemedText>
-          </ThemedView>
-          <ThemedView style={styles.metaRow}>
-            <ThemedView style={styles.metaCol}>
-              <ThemedText style={[styles.metaLabel, { color: theme.textSecondary }]}>
-                ACCOUNT HOLDER
-              </ThemedText>
-              <ThemedText style={styles.metaValue}>Will I Am</ThemedText>
-            </ThemedView>
-            <ThemedView style={styles.metaCol}>
-              <ThemedText style={[styles.metaLabel, { color: theme.textSecondary }]}>
-                IFSC / ROUTING
-              </ThemedText>
-              <ThemedText style={styles.metaValue}>CHASUS33001</ThemedText>
-            </ThemedView>
+            ) : (
+              <Pressable
+                onPress={() =>
+                  void $api.wallet.setPrimaryBankAccount(account.id).then(load)
+                }
+              >
+                <ThemedText style={{ color: theme.primary }}>Make primary</ThemedText>
+              </Pressable>
+            )}
+            <Pressable
+              onPress={() =>
+                Alert.alert("Remove account?", account.bankName, [
+                  { text: "Cancel", style: "cancel" },
+                  {
+                    text: "Remove",
+                    style: "destructive",
+                    onPress: () =>
+                      void $api.wallet.deleteBankAccount(account.id).then(load),
+                  },
+                ])
+              }
+            >
+              <Feather name="trash-2" size={16} color={theme.primary} />
+            </Pressable>
           </ThemedView>
         </ThemedView>
-      </ThemedView>
+      ))}
 
-      <ThemedView style={styles.section}>
-        <SettingsSectionLabel title="Update Account Details" />
-        <ThemedInput
-          label="Account Holder Name"
-          placeholder="Input text"
-          value={form.accountHolder}
-          onChangeText={(value) =>
-            setForm((prev) => ({ ...prev, accountHolder: value }))
-          }
-        />
-        <ThemedInput
-          label="Bank Name"
-          placeholder="Input text"
-          value={form.bankName}
-          onChangeText={(value) =>
-            setForm((prev) => ({ ...prev, bankName: value }))
-          }
-        />
-        <ThemedInput
-          label="Account Number"
-          placeholder="Input text"
-          keyboardType="number-pad"
-          value={form.accountNumber}
-          onChangeText={(value) =>
-            setForm((prev) => ({ ...prev, accountNumber: value }))
-          }
-        />
-        <SettingsCard>
-          <ThemedView style={styles.toggleRow}>
-            <ThemedText style={styles.toggleLabel}>
-              Set as primary reimbursement account
-            </ThemedText>
-            <Switch
-              value={primary}
-              onValueChange={setPrimary}
-              trackColor={{ false: theme.muted, true: theme.primary }}
-              thumbColor="#ffffff"
-            />
-          </ThemedView>
-        </SettingsCard>
-      </ThemedView>
+      <SettingsSectionLabel title="Add a Nigerian bank account" />
+      <ThemedInput
+        label="Account Number"
+        placeholder="0123456789"
+        keyboardType="number-pad"
+        value={accountNumber}
+        onChangeText={(value) => {
+          setAccountNumber(value.replace(/\D/g, "").slice(0, 10));
+          setResolvedName(null);
+        }}
+      />
+      <Dropdown
+        label="Bank"
+        placeholder="Select bank"
+        options={banks.map((item) => ({ label: item.bank, value: item.bank }))}
+        value={bank}
+        onChange={setBank}
+      />
+      <Button variant="outline" onPress={() => void resolve()}>
+        Resolve account name
+      </Button>
+      {resolvedName ? (
+        <ThemedText>Account name: {resolvedName}</ThemedText>
+      ) : null}
     </SettingsScreenLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  section: {
-    gap: 12,
-  },
-  activeCard: {
-    backgroundColor: "#ffffff",
+  card: {
     borderRadius: 14,
     borderWidth: 1,
     padding: 16,
-    gap: 14,
   },
-  activeHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: 12,
-  },
-  bankRow: {
+  row: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    flex: 1,
-  },
-  bankIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 8,
-    justifyContent: "center",
-    alignItems: "center",
+    backgroundColor: "transparent",
   },
   bankName: {
     fontFamily: Fonts.inter.semiBold,
     fontSize: 15,
-    flex: 1,
-  },
-  primaryBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  primaryBadgeText: {
-    fontFamily: Fonts.inter.bold,
-    fontSize: 10,
-    letterSpacing: 0.4,
-  },
-  metaBlock: {
-    gap: 4,
-  },
-  metaRow: {
-    flexDirection: "row",
-    gap: 16,
-  },
-  metaCol: {
-    flex: 1,
-    gap: 4,
-  },
-  metaLabel: {
-    fontFamily: Fonts.inter.semiBold,
-    fontSize: 10,
-    letterSpacing: 0.4,
-  },
-  metaValue: {
-    fontFamily: Fonts.inter.semiBold,
-    fontSize: 14,
-  },
-  toggleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-  },
-  toggleLabel: {
-    flex: 1,
-    fontFamily: Fonts.inter.semiBold,
-    fontSize: 14,
   },
 });

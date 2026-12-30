@@ -14,5 +14,16 @@ export default () => {
         method: "POST",
       });
     },
+    async uploadMedia(
+      donationId: string,
+      file: { uri: string; name: string; type: string },
+    ): Promise<IResponse<unknown>> {
+      const form = new FormData();
+      form.append("file", file as unknown as Blob);
+      return await api(`/chat/${encodeURIComponent(donationId)}/media`, {
+        method: "POST",
+        body: form,
+      });
+    },
   };
 };

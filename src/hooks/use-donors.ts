@@ -46,7 +46,9 @@ export const useDonors = (filters: DonorFilters = {}) => {
   const storedDonors = useAppSelector((state) => state.donors.donors);
   const donors = syncStore ? storedDonors : localDonors;
   const donorsRef = useRef(donors);
-  donorsRef.current = donors;
+  useEffect(() => {
+    donorsRef.current = donors;
+  }, [donors]);
 
   if (requestKey !== activeRequestKey) {
     setActiveRequestKey(requestKey);

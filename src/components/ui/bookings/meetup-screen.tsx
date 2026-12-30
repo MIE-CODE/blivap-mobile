@@ -18,15 +18,18 @@ import {
 } from "@/utils/meetups";
 import { openRoute } from "@/utils/open-route";
 import { Feather } from "@expo/vector-icons";
+import { CameraView, useCameraPermissions } from "expo-camera";
 import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   TextInput,
 } from "react-native";
+import QRCode from "react-native-qrcode-svg";
 import Toast from "react-native-toast-message";
 import { $api } from "../../../../services/api-client";
 import { useAppSelector } from "../../../../stores/hooks";
@@ -114,6 +117,14 @@ export function MeetupScreen({ bookingId }: MeetupScreenProps) {
   const [verifyBusy, setVerifyBusy] = useState(false);
   const [confirmBusy, setConfirmBusy] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportReason, setReportReason] = useState("");
+  const [terminateOpen, setTerminateOpen] = useState(false);
+  const [terminateReason, setTerminateReason] = useState("");
+  const [scanned, setScanned] = useState(false);
+  const [permission, requestPermission] = useCameraPermissions();
 
   const loadSession = useCallback(async () => {
     if (!bookingId) {
@@ -268,6 +279,11 @@ export function MeetupScreen({ bookingId }: MeetupScreenProps) {
       setLocalError(null);
       if (isRequester) await $api.meetups.requesterConfirm(session.id);
       else await $api.meetups.donorConfirm(session.id);
+      try {
+        await $api.meetups.complete(session.id);
+      } catch {
+        /* complete is only valid once both sides have confirmed */
+      }
       Toast.show({
         type: "success",
         text1: "Your donation confirmation was recorded.",
@@ -436,6 +452,39 @@ export function MeetupScreen({ bookingId }: MeetupScreenProps) {
                   </Button>
                 </>
               ) : null}
+              {myCode ? (
+                <ThemedView style={{ gap: 10 }}>
+                  <Button variant="outline" onPress={() => setQrOpen((v) => !v)}>
+                    {qrOpen ? "Hide QR" : "Show QR"}
+                  </Button>
+                  {qrOpen ? (
+                    <ThemedView style={{ alignItems: "center" }}>
+                      <QRCode
+                        value={`https://blivap.com/bookings/meetup?bookingId=${encodeURIComponent(bookingId)}&verifyMeetupCode=${myCode}`}
+                        size={160}
+                      />
+                    </ThemedView>
+                  ) : null}
+                  <Button
+                    variant="outline"
+                    onPress={() => {
+                      void (async () => {
+                        if (!permission?.granted) {
+                          const next = await requestPermission();
+                          if (!next.granted) {
+                            setLocalError("Camera permission is needed to scan.");
+                            return;
+                          }
+                        }
+                        setScanned(false);
+                        setScannerOpen(true);
+                      })();
+                    }}
+                  >
+                    Scan QR
+                  </Button>
+                </ThemedView>
+              ) : null}
             </ThemedView>
           ) : null}
 
@@ -477,6 +526,17 @@ export function MeetupScreen({ bookingId }: MeetupScreenProps) {
             </ThemedView>
           ) : null}
 
+          {!readOnly ? (
+            <ThemedView style={{ gap: 10 }}>
+              <Button variant="outline" onPress={() => setReportOpen(true)}>
+                Report a problem
+              </Button>
+              <Button variant="outline" onPress={() => setTerminateOpen(true)}>
+                Terminate meet
+              </Button>
+            </ThemedView>
+          ) : null}
+
           <Pressable
             style={[
               styles.chatRow,
@@ -506,6 +566,150 @@ export function MeetupScreen({ bookingId }: MeetupScreenProps) {
           </Pressable>
         </ScrollView>
       )}
+      <Modal visible={scannerOpen} animationType="slide">
+        <ThemedView safe style={{ flex: 1 }}>
+          <Header title="Scan QR" onBack={() => setScannerOpen(false)} />
+          <CameraView
+            style={{ flex: 1 }}
+            barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
+            onBarcodeScanned={({ data }) => {
+              if (scanned) return;
+              setScanned(true);
+              const parsedUrl = (() => {
+                try {
+                  return new URL(data);
+                } catch {
+                  return null;
+                }
+              })();
+              const token =
+                parsedUrl?.searchParams.get("token") ??
+                parsedUrl?.searchParams.get("qrToken");
+              const fromUrl = parsedUrl?.searchParams.get("verifyMeetupCode");
+              const digits = data.replace(/\D/g, "").slice(-6);
+              const code = (fromUrl ?? digits).replace(/\D/g, "").slice(0, 6);
+              setScannerOpen(false);
+              if (!session) return;
+              if (token) {
+                void $api.meetups
+                  .verifyQr(session.id, token)
+                  .then(() => loadSession())
+                  .catch((err) =>
+                    setLocalError(
+                      getErrorMessage(err, "Could not verify that QR."),
+                    ),
+                  );
+                return;
+              }
+              if (code.length === 6) {
+                setCodeInput(code);
+                void $api.meetups
+                  .verifyCode(session.id, code)
+                  .then(() => loadSession())
+                  .catch((err) =>
+                    setLocalError(
+                      getErrorMessage(err, "Could not verify that QR."),
+                    ),
+                  );
+              } else {
+                setLocalError("Could not read a meetup code from that QR.");
+              }
+            }}
+          />
+        </ThemedView>
+      </Modal>
+      <Modal visible={reportOpen} transparent animationType="fade">
+        <Pressable style={styles.backdrop} onPress={() => setReportOpen(false)}>
+          <Pressable
+            style={[styles.infoCard, { backgroundColor: theme.card }]}
+            onPress={() => undefined}
+          >
+            <ThemedText style={styles.sectionTitle}>Report meetup</ThemedText>
+            <TextInput
+              value={reportReason}
+              onChangeText={setReportReason}
+              placeholder="What happened?"
+              placeholderTextColor={theme.textSecondary}
+              style={[
+                styles.input,
+                {
+                  borderColor: theme.hairline,
+                  backgroundColor: theme.card,
+                  color: theme.text,
+                },
+              ]}
+            />
+            <Button
+              onPress={() => {
+                if (!session || !reportReason.trim()) return;
+                void $api.meetups
+                  .report(session.id, { reason: reportReason.trim() })
+                  .then(() => {
+                    Toast.show({ type: "success", text1: "Report submitted" });
+                    setReportOpen(false);
+                    setReportReason("");
+                  })
+                  .catch((err) =>
+                    Alert.alert(
+                      "Could not submit report",
+                      getErrorMessage(err, "Try again"),
+                    ),
+                  );
+              }}
+            >
+              Submit report
+            </Button>
+          </Pressable>
+        </Pressable>
+      </Modal>
+      <Modal visible={terminateOpen} transparent animationType="fade">
+        <Pressable
+          style={styles.backdrop}
+          onPress={() => setTerminateOpen(false)}
+        >
+          <Pressable
+            style={[styles.infoCard, { backgroundColor: theme.card }]}
+            onPress={() => undefined}
+          >
+            <ThemedText style={styles.sectionTitle}>Terminate meet</ThemedText>
+            <TextInput
+              value={terminateReason}
+              onChangeText={setTerminateReason}
+              placeholder="Why are you ending this meetup?"
+              placeholderTextColor={theme.textSecondary}
+              style={[
+                styles.input,
+                {
+                  borderColor: theme.hairline,
+                  backgroundColor: theme.card,
+                  color: theme.text,
+                },
+              ]}
+            />
+            <Button
+              onPress={() => {
+                if (!session || !terminateReason.trim()) return;
+                void $api.meetups
+                  .terminate(session.id, { reason: terminateReason.trim() })
+                  .then(() => {
+                    Toast.show({ type: "success", text1: "Meetup terminated" });
+                    setTerminateOpen(false);
+                    setTerminateReason("");
+                    void loadSession();
+                  })
+                  .catch((err) =>
+                    Alert.alert(
+                      "Could not terminate meetup",
+                      getErrorMessage(err, "Try again"),
+                    ),
+                  );
+              }}
+            >
+              Terminate meet
+            </Button>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </ThemedView>
   );
 }

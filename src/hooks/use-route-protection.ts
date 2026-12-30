@@ -4,10 +4,15 @@ import {
   AUTH_ONBOARDING_SCREENS,
   getPostAuthRoute,
 } from "@/utils/auth-routes";
+import { hasRequiredProfileDetails } from "@/utils/profile-completeness";
 import { useRootNavigationState, useRouter, useSegments } from "expo-router";
 import { useEffect } from "react";
 
-const PROTECTED_AUTH_SCREENS = new Set(["verify-otp", "avatar"]);
+const PROTECTED_AUTH_SCREENS = new Set([
+  "verify-otp",
+  "complete-profile",
+  "avatar",
+]);
 
 export function useRouteProtection(
   hasOnboarded: boolean,
@@ -47,6 +52,13 @@ export function useRouteProtection(
     if (!user.emailVerified) {
       if (!(inAuthGroup && authScreen === "verify-otp")) {
         router.replace("/verify-otp");
+      }
+      return;
+    }
+
+    if (!hasRequiredProfileDetails(user)) {
+      if (!(inAuthGroup && authScreen === "complete-profile")) {
+        router.replace("/complete-profile");
       }
       return;
     }

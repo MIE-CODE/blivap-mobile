@@ -1,14 +1,20 @@
 import Constants from "expo-constants";
+import * as Linking from "expo-linking";
+import * as WebBrowser from "expo-web-browser";
 import { Platform } from "react-native";
 
 import type { AuthCredential } from "@react-native-firebase/auth";
+import { ApiError } from "./fetcher";
 
 export type SocialProvider = "google" | "apple" | "facebook";
 
 type ExpoExtra = {
   googleWebClientId?: string | null;
+  googleIosClientId?: string | null;
+  firebaseApiKey?: string | null;
   facebookAppId?: string | null;
   facebookClientToken?: string | null;
+  facebookContinueUri?: string | null;
 };
 
 type AuthModule = typeof import("@react-native-firebase/auth");
@@ -38,19 +44,103 @@ function cancelled(code: string): Error {
   return Object.assign(error, { code });
 }
 
+function errorCode(error: unknown): string {
+  if (!error || typeof error !== "object" || !("code" in error)) return "";
+  return String((error as { code?: string }).code ?? "");
+}
+
+function errorText(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (error && typeof error === "object" && "message" in error) {
+    return String((error as { message?: string }).message ?? "");
+  }
+  return "";
+}
+
 export function isSocialCancelled(error: unknown): boolean {
-  if (!error || typeof error !== "object") return false;
-  const code = "code" in error ? String((error as { code?: string }).code) : "";
+  const code = errorCode(error);
+  const message = errorText(error);
   return (
     code === "SIGN_IN_CANCELLED" ||
     code === "ERR_REQUEST_CANCELED" ||
     code === "ERR_CANCELED" ||
-    (error instanceof Error && error.message === "cancelled")
+    code === "RequestCanceledException" ||
+    code === "-5" ||
+    message === "cancelled" ||
+    /user canceled the authorization attempt/i.test(message)
   );
+}
+
+export function socialAuthErrorMessage(error: unknown): string | null {
+  if (isSocialCancelled(error)) return null;
+
+  if (error instanceof ApiError) {
+    const message = error.message.trim();
+    if (
+      /registration\s*required|sign\s*up\s*required|complete\s*registration/i.test(
+        message,
+      )
+    ) {
+      return "Could not finish signing in. Please try again.";
+    }
+    if (message && message !== "invalid credentials") return message;
+    if (error.status === 400) {
+      return "This account could not be signed in. Check that the provider shared an email address.";
+    }
+    if (error.status === 401) {
+      return "Could not verify that social account. Please try again.";
+    }
+    if (error.status === 409) {
+      return "This email is already linked to a different sign-in method.";
+    }
+    if (error.status === 503) {
+      return "Social sign-in is temporarily unavailable. Please try again shortly.";
+    }
+    return "Could not sign in with that account";
+  }
+
+  const code = errorCode(error);
+  if (
+    code === "auth/account-exists-with-different-credential" ||
+    code === "auth/credential-already-in-use"
+  ) {
+    return "An account already exists with this email using a different sign-in method";
+  }
+  if (
+    code === "auth/operation-not-allowed" ||
+    code === "auth/configuration-not-found"
+  ) {
+    return "Social sign-in is not enabled yet. Ask an admin to turn on Authentication providers in Firebase.";
+  }
+  if (code === "auth/invalid-credential" || code === "auth/invalid-idp-response") {
+    return "Could not verify that social account. Please try again.";
+  }
+  if (code === "DEVELOPER_ERROR" || code === "10") {
+    return "Google sign-in is not configured for this app build.";
+  }
+  if (code === "PLAY_SERVICES_NOT_AVAILABLE") {
+    return "Google Play Services is required for Google sign-in.";
+  }
+  if (
+    code === "RequestUnknownException" ||
+    code === "RequestFailedException" ||
+    code === "ERR_REQUEST_UNKNOWN" ||
+    code === "ERR_REQUEST_FAILED" ||
+    /authorization attempt failed/i.test(errorText(error))
+  ) {
+    return "Apple sign-in could not finish. Sign in to your Apple Account in Settings and try again.";
+  }
+
+  const message = errorText(error);
+  if (message && !/Exception:/.test(message)) {
+    return message;
+  }
+  return "Could not sign in with that account";
 }
 
 async function googleIdToken(): Promise<string> {
   const webClientId = extra().googleWebClientId;
+  const iosClientId = extra().googleIosClientId;
   if (!configured(webClientId)) {
     throw new Error(
       "Google sign-in is not configured. Set GOOGLE_WEB_CLIENT_ID and restart the app.",
@@ -60,16 +150,19 @@ async function googleIdToken(): Promise<string> {
   const { GoogleSignin } =
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     require("@react-native-google-signin/google-signin") as typeof import("@react-native-google-signin/google-signin");
-  GoogleSignin.configure({ webClientId });
+  GoogleSignin.configure({
+    webClientId,
+    ...(configured(iosClientId) ? { iosClientId } : {}),
+  });
   if (Platform.OS === "android") {
     await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
   }
 
   const response = await GoogleSignin.signIn();
-  if (response.type === "cancelled" || !response.data?.idToken) {
-    if (response.type === "cancelled") {
-      throw cancelled("SIGN_IN_CANCELLED");
-    }
+  if (response.type === "cancelled") {
+    throw cancelled("SIGN_IN_CANCELLED");
+  }
+  if (!response.data?.idToken) {
     throw new Error("Google did not return a sign-in token");
   }
 
@@ -119,53 +212,101 @@ async function appleIdToken(): Promise<string> {
   return blivapIdToken(credential);
 }
 
+const FACEBOOK_CONTINUE_URI = "https://blivap.web.app/facebook-auth.html";
+
+function queryValue(value: unknown): string | null {
+  if (typeof value === "string" && value.length > 0) return value;
+  if (Array.isArray(value) && typeof value[0] === "string") return value[0];
+  return null;
+}
+
 async function facebookIdToken(): Promise<string> {
-  const appId = extra().facebookAppId;
-  const clientToken = extra().facebookClientToken;
-  if (!configured(appId) || !configured(clientToken)) {
+  const apiKey = extra().firebaseApiKey;
+  const configuredContinueUri = extra().facebookContinueUri;
+  const continueUri = configured(configuredContinueUri)
+    ? configuredContinueUri
+    : FACEBOOK_CONTINUE_URI;
+  if (!configured(apiKey)) {
     throw new Error(
-      "Facebook sign-in is not configured. Set FACEBOOK_APP_ID and FACEBOOK_CLIENT_TOKEN, then rebuild the app.",
+      "Facebook sign-in is not configured. Add a Firebase API key and restart the app.",
     );
   }
 
-  const { NativeModules } =
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    require("react-native") as typeof import("react-native");
-  const settings = NativeModules.FBSettings;
-  if (!settings) {
+  const createdResponse = await fetch(
+    `https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri?key=${encodeURIComponent(apiKey)}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        providerId: "facebook.com",
+        continueUri,
+        oauthScope: "email",
+      }),
+    },
+  );
+  const created = (await createdResponse.json()) as {
+    authUri?: string;
+    sessionId?: string;
+    error?: { message?: string };
+  };
+  if (!created.authUri || !created.sessionId) {
     throw new Error(
-      "Facebook sign-in is not in this build. Set FACEBOOK_APP_ID and FACEBOOK_CLIENT_TOKEN, then rebuild the app.",
+      created.error?.message || "Could not start Facebook sign-in",
     );
   }
-  // The package entry loads AccessToken immediately, and that native module
-  // throws unless the SDK is already initialized.
-  await settings.setAppID(appId);
-  await settings.setClientToken(clientToken);
-  await settings.initializeSDK();
 
-  const LoginManager =
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    require("react-native-fbsdk-next/lib/module/FBLoginManager").default as typeof import("react-native-fbsdk-next").LoginManager;
-  const AccessToken =
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    require("react-native-fbsdk-next/lib/module/FBAccessToken").default as typeof import("react-native-fbsdk-next").AccessToken;
-  const result = await LoginManager.logInWithPermissions([
-    "public_profile",
-    "email",
-  ]);
-  if (result.isCancelled) {
+  const returnUrl = Linking.createURL("facebook-auth");
+  const result = await WebBrowser.openAuthSessionAsync(
+    created.authUri,
+    returnUrl,
+  );
+  if (result.type === "cancel" || result.type === "dismiss") {
+    throw cancelled("ERR_CANCELED");
+  }
+  if (result.type !== "success") {
+    throw new Error("Facebook sign-in did not finish");
+  }
+
+  const parsed = Linking.parse(result.url);
+  const params = parsed.queryParams ?? {};
+  if (queryValue(params.error)) {
     throw cancelled("ERR_CANCELED");
   }
 
-  const current = await AccessToken.getCurrentAccessToken();
-  if (!current?.accessToken) {
-    throw new Error("Facebook did not return a sign-in token");
+  const requestUri = new URL(continueUri);
+  for (const [key, value] of Object.entries(params)) {
+    const text = queryValue(value);
+    if (text) requestUri.searchParams.set(key, text);
   }
 
-  const auth = authModule();
-  return blivapIdToken(
-    auth.FacebookAuthProvider.credential(current.accessToken),
+  const signedResponse = await fetch(
+    `https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=${encodeURIComponent(apiKey)}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        requestUri: requestUri.toString(),
+        sessionId: created.sessionId,
+        returnSecureToken: true,
+        returnIdpCredential: true,
+      }),
+    },
   );
+  const signed = (await signedResponse.json()) as {
+    idToken?: string;
+    error?: { message?: string };
+  };
+  if (!signed.idToken) {
+    const message = signed.error?.message ?? "";
+    if (/INVALID_SESSION_ID|access_denied|user_denied/i.test(message)) {
+      throw cancelled("ERR_CANCELED");
+    }
+    throw new Error(
+      message.replace(/^[^:]+:\s*/, "") ||
+        "Could not verify that Facebook account. Please try again.",
+    );
+  }
+  return signed.idToken;
 }
 
 export async function firebaseIdToken(
@@ -174,4 +315,40 @@ export async function firebaseIdToken(
   if (provider === "google") return googleIdToken();
   if (provider === "apple") return appleIdToken();
   return facebookIdToken();
+}
+
+export async function signOutSocialProviders(): Promise<void> {
+  try {
+    const { GoogleSignin } =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      require("@react-native-google-signin/google-signin") as typeof import("@react-native-google-signin/google-signin");
+    if (GoogleSignin.hasPreviousSignIn()) {
+      await GoogleSignin.signOut();
+    }
+  } catch {
+    // Local session still ends if Google is unavailable.
+  }
+
+  try {
+    const { NativeModules } =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      require("react-native") as typeof import("react-native");
+    if (NativeModules.FBLoginManager) {
+      const LoginManager =
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        require("react-native-fbsdk-next/lib/module/FBLoginManager").default as typeof import("react-native-fbsdk-next").LoginManager;
+      LoginManager.logOut();
+    }
+  } catch {
+    // Local session still ends if Facebook is unavailable.
+  }
+
+  try {
+    const auth = authModule();
+    if (auth.getAuth().currentUser) {
+      await auth.signOut(auth.getAuth());
+    }
+  } catch {
+    // Local session still ends if Firebase Auth is unavailable.
+  }
 }

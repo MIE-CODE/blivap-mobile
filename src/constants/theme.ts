@@ -70,7 +70,10 @@ export const Colors = {
   },
 } as const;
 
-export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
+export type ThemeColor = Exclude<
+  keyof typeof Colors.light & keyof typeof Colors.dark,
+  "skeleton"
+>;
 
 /** Loaded PostScript names from @expo-google-fonts (use these as fontFamily). */
 export const Fonts = {

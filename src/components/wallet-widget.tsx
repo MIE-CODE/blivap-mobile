@@ -6,32 +6,18 @@ import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { Colors } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
-import { Feather, Octicons } from "@expo/vector-icons";
-import { formatKobo, parseWelfareWallet } from "@/utils/welfare";
+import { useWallet } from "@/hooks/use-wallet";
+import { formatKobo } from "@/utils/welfare";
 import { openRoute } from "@/utils/open-route";
-import { useEffect, useState } from "react";
+import { Feather, Octicons } from "@expo/vector-icons";
+import { useState } from "react";
 import { Pressable, StyleSheet } from "react-native";
-import { $api } from "../../services/api-client";
+
 export const WalletWidget = () => {
   const theme = useTheme();
-  const [welfareBalance, setWelfareBalance] = useState<string | null>(null);
+  const { wallet } = useWallet();
+  const [hidden, setHidden] = useState(false);
 
-  useEffect(() => {
-    let active = true;
-    void $api.welfare
-      .wallet()
-      .then((res) => {
-        if (!active) return;
-        const wallet = parseWelfareWallet(res);
-        if (wallet.availableKobo > 0 || wallet.entries.length > 0) {
-          setWelfareBalance(formatKobo(wallet.availableKobo));
-        }
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
   return (
     <ThemedView
       style={[
@@ -51,25 +37,12 @@ export const WalletWidget = () => {
             alignItems: "center",
           }}
         >
-          <ThemedText
-            style={{
-              color: "#FFFFFFB2",
-            }}
-          >
-            My portfolio
-          </ThemedText>
-          <Button variant="ghost" size="none" onPress={() => {}}>
-            <Feather
-              name="arrow-right"
-              size={24}
-              color="#fffffff"
-              style={{ fontWeight: 200 }}
-            />
+          <ThemedText style={{ color: "#FFFFFFB2" }}>Available balance</ThemedText>
+          <Button variant="ghost" size="none" onPress={() => openRoute("/wallet")}>
+            <Feather name="arrow-right" size={24} color="#ffffff" />
           </Button>
         </ThemedView>
-        <ThemedView
-          style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
-        >
+        <ThemedView style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <ThemedText
             style={{
               fontWeight: 900,
@@ -77,12 +50,21 @@ export const WalletWidget = () => {
               fontSize: 32,
             }}
           >
-            {welfareBalance ?? "₦0"}
+            {hidden ? "••••" : formatKobo(wallet.availableKobo)}
           </ThemedText>
-          <Pressable onPress={() => {}}>
-            <Octicons name="eye" size={24} color="#FFFFFF80" />
+          <Pressable onPress={() => setHidden((value) => !value)}>
+            <Octicons
+              name={hidden ? "eye-closed" : "eye"}
+              size={24}
+              color="#FFFFFF80"
+            />
           </Pressable>
         </ThemedView>
+        {wallet.heldKobo > 0 ? (
+          <ThemedText style={{ color: "#FFFFFFB2", fontSize: 12 }}>
+            Held {formatKobo(wallet.heldKobo)}
+          </ThemedText>
+        ) : null}
       </ThemedView>
       <ThemedView
         style={{

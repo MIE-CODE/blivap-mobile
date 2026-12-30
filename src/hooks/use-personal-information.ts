@@ -43,6 +43,7 @@ export function usePersonalInformation() {
       lastname: user?.lastname ?? "",
       email: user?.email ?? "",
       phonenumber: toLocalPhone(user?.phonenumber),
+      dateOfBirth: user?.dateOfBirth?.slice(0, 10) ?? "",
     }),
     [user],
   );
@@ -58,6 +59,7 @@ export function usePersonalInformation() {
         lastname: values.lastname.trim(),
         email: values.email.trim(),
         phonenumber: toE164Phone(values.phonenumber),
+        dateOfBirth: values.dateOfBirth,
       };
 
       const res = await $api.auth.update(payload);

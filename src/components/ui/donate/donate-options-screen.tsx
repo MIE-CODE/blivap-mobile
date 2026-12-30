@@ -10,38 +10,35 @@ import { Feather } from "@expo/vector-icons";
 import { openRoute } from "@/utils/open-route";
 import { ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet } from "react-native";
-import Toast from "react-native-toast-message";
 import { useAppSelector } from "../../../../stores/hooks";
 
-const COMING_SOON: {
+const PATHWAYS: {
   title: string;
+  type: string;
   icon: keyof typeof Feather.glyphMap;
   background: string;
   color: string;
 }[] = [
   {
-    title: "Sperm",
+    title: "Sperm / egg",
+    type: "sperm_egg_gametes",
     icon: "users",
     background: DonateColors.spermIconBg,
     color: DonateColors.spermAccent,
   },
   {
     title: "Plasma",
+    type: "plasma",
     icon: "droplet",
     background: "#FEF3C7",
     color: "#B45309",
   },
   {
     title: "Platelets",
+    type: "platelets",
     icon: "layers",
     background: "#E0F2FE",
     color: "#0369A1",
-  },
-  {
-    title: "Double red cells",
-    icon: "disc",
-    background: "#FCE7F3",
-    color: "#9D174D",
   },
 ];
 
@@ -77,7 +74,12 @@ export function DonateOptionsScreen() {
                 <BloodDropWhiteIcon width={28} height={28} />
               </ThemedView>
             }
-            onPress={() => openRoute("/donate-blood/verify-identity")}
+            onPress={() =>
+              openRoute({
+                pathname: "/donate-blood/verify-identity",
+                params: { type: "whole_blood" },
+              })
+            }
           />
         )}
         <ActionRow
@@ -90,18 +92,22 @@ export function DonateOptionsScreen() {
           }
           onPress={() => openRoute("/donors")}
         />
-        {COMING_SOON.map((item) => (
+        {PATHWAYS.map((item) => (
           <ActionRow
             key={item.title}
             title={item.title}
-            action="Soon"
-            muted
+            action="Start"
             icon={
               <ThemedView style={[styles.icon, { backgroundColor: item.background }]}>
                 <Feather name={item.icon} size={22} color={item.color} />
               </ThemedView>
             }
-            onPress={() => Toast.show({ type: "info", text1: "Coming soon" })}
+            onPress={() =>
+              openRoute({
+                pathname: "/donate-blood/verify-identity",
+                params: { type: item.type },
+              })
+            }
           />
         ))}
       </ScrollView>

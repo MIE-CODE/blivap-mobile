@@ -1,3 +1,4 @@
+import { SocialAuthButtons } from "@/components/auth/social-auth-buttons";
 import { Button } from "@/components/button";
 import { Spacer } from "@/components/spacer";
 import { ThemedInput } from "@/components/themed-input";
@@ -5,21 +6,19 @@ import { ThemedSeparator } from "@/components/themed-separator";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { Link } from "expo-router";
-import { Pressable, StyleSheet } from "react-native";
-// social buttons icons
-import AppleIcon from "@/assets/icons/apple.svg";
-import FacebookIcon from "@/assets/icons/facebook.svg";
-import GoogleIcon from "@/assets/icons/google.svg";
+import { StyleSheet } from "react-native";
 import { ThemedCheckbox } from "@/components/themed-checkbox";
 import { ThemedDatePicker } from "@/components/themed-date-picker";
 import { useAuth } from "@/hooks/use-auth";
 import { useTheme } from "@/hooks/use-theme";
 import { Formik } from "formik";
+import { useState } from "react";
 import { ScrollView } from "react-native-gesture-handler";
 import { RegisterSchema } from "../../../schemas/auth.schema";
 export default function Register() {
-  const { register, loading, signInWithSocial } = useAuth();
+  const { register, loading } = useAuth();
   const theme = useTheme();
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   return (
     <ThemedView safe style={{ paddingBottom: 20 }}>
       <Spacer height={21} />
@@ -129,12 +128,11 @@ export default function Register() {
                   >
                     <ThemedCheckbox
                       value={values.termsAndCondition}
-                      handleCheck={() =>
-                        setFieldValue(
-                          "termsAndCondition",
-                          !values.termsAndCondition,
-                        )
-                      }
+                      handleCheck={() => {
+                        const next = !values.termsAndCondition;
+                        setFieldValue("termsAndCondition", next);
+                        setAcceptedTerms(next && values.privacyPolicy);
+                      }}
                     />
                     <ThemedText
                       style={{
@@ -145,7 +143,7 @@ export default function Register() {
                     >
                       Agree with{" "}
                       <Link
-                        href="/register"
+                        href="/terms"
                         style={{
                           color: theme.link,
                           textDecorationLine: "underline",
@@ -164,9 +162,11 @@ export default function Register() {
                   >
                     <ThemedCheckbox
                       value={values.privacyPolicy}
-                      handleCheck={() =>
-                        setFieldValue("privacyPolicy", !values.privacyPolicy)
-                      }
+                      handleCheck={() => {
+                        const next = !values.privacyPolicy;
+                        setFieldValue("privacyPolicy", next);
+                        setAcceptedTerms(values.termsAndCondition && next);
+                      }}
                     />
                     <ThemedText
                       style={{
@@ -177,7 +177,7 @@ export default function Register() {
                     >
                       Agree with{" "}
                       <Link
-                        href="/register"
+                        href="/privacy"
                         style={{
                           color: theme.link,
                           textDecorationLine: "underline",
@@ -218,47 +218,10 @@ export default function Register() {
           <ThemedSeparator thickness={0.5} color={theme.hairline} width="25%" />
         </ThemedView>
         <Spacer height={16} />
-        <ThemedView style={styles.socialButtonsContainer}>
-          <Pressable
-            accessibilityLabel="Continue with Facebook"
-            disabled={loading}
-            onPress={() => {
-              void signInWithSocial("facebook");
-            }}
-            style={[
-              styles.socialButton,
-              { paddingHorizontal: 16, paddingVertical: 13.9 },
-            ]}
-          >
-            <FacebookIcon />
-          </Pressable>
-          <Pressable
-            accessibilityLabel="Continue with Google"
-            disabled={loading}
-            onPress={() => {
-              void signInWithSocial("google");
-            }}
-            style={[
-              styles.socialButton,
-              { paddingHorizontal: 17, paddingVertical: 8 },
-            ]}
-          >
-            <GoogleIcon />
-          </Pressable>
-          <Pressable
-            accessibilityLabel="Continue with Apple"
-            disabled={loading}
-            onPress={() => {
-              void signInWithSocial("apple");
-            }}
-            style={[
-              styles.socialButton,
-              { paddingHorizontal: 18.5, paddingVertical: 14 },
-            ]}
-          >
-            <AppleIcon color={theme.text} />
-          </Pressable>
-        </ThemedView>
+        <SocialAuthButtons
+          disabled={loading}
+          requireTerms={!acceptedTerms}
+        />
         <Spacer height={24} />
         <ThemedText
           style={{ textAlign: "center", fontSize: 12, fontWeight: 500 }}
@@ -296,18 +259,5 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 9,
     marginHorizontal: 46,
-  },
-  socialButtonsContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 24,
-  },
-  socialButton: {
-    borderWidth: 0.5,
-    borderColor: "#6B728080",
-    borderRadius: 100,
-    alignItems: "center",
-    justifyContent: "center",
   },
 });

@@ -18,7 +18,7 @@ export default function AddMoneySuccess() {
   const amount = Number(amountParam) || DEFAULT_AMOUNT;
   const formattedAmount = formatNaira(amount, true);
   const paymentLabel =
-    method === "bank" ? "Bank Transfer" : "Debit Card • ****1234";
+    method === "paystack" ? "Paystack" : method === "bank" ? "Bank Transfer" : "Debit Card";
 
   const handleShare = async () => {
     await Share.share({

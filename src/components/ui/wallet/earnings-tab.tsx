@@ -5,102 +5,41 @@ import { ThemedView } from "@/components/themed-view";
 import { EarningHistoryCard } from "@/components/ui/wallet/earning-history-card";
 import { Fonts } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
+import { useWallet } from "@/hooks/use-wallet";
+import { formatKobo } from "@/utils/welfare";
 import { shadowStyle } from "@/utils/shadow";
-import { parseWelfareWallet, WelfareWalletEntry } from "@/utils/welfare";
-import { useEffect, useState } from "react";
-import { Pressable, StyleSheet } from "react-native";
-import { $api } from "../../../../services/api-client";
+import { ActivityIndicator, StyleSheet } from "react-native";
 
-const EARNINGS_SUMMARY = {
-  total: 150_000,
-  thisMonth: 30_000,
-  lastMonth: 45_000,
-  allTime: 150_000,
-};
-
-const EARNING_HISTORY = [
-  {
-    id: "1",
-    title: "Blood Donation Reward",
-    subtitle: "Whole Blood",
-    date: "2024-02-18 at 11:15 AM",
-    amount: 10_000,
-  },
-  {
-    id: "2",
-    title: "Referral Bonus",
-    subtitle: "User signup referral",
-    date: "2024-02-14 at 09:30 AM",
-    amount: 5_000,
-  },
-  {
-    id: "3",
-    title: "Spam Report Reward",
-    subtitle: "Valid verification report",
-    date: "2024-02-10 at 03:45 PM",
-    amount: 2_000,
-  },
-] as const;
-
-const formatNaira = (amount: number) => `₦${amount.toLocaleString("en-NG")}`;
-
-type StatColumnProps = {
-  label: string;
-  amount: number;
-  showDivider?: boolean;
-};
-
-const StatColumn = ({ label, amount, showDivider }: StatColumnProps) => {
-  const theme = useTheme();
-
-  return (
-    <ThemedView
-      style={[
-        styles.statColumn,
-        showDivider && {
-          borderRightWidth: 1,
-          borderRightColor: theme.hairline,
-        },
-      ]}
-    >
-      <ThemedText
-        type="xSmall"
-        style={{ color: theme.textSecondary, fontSize: 12 }}
-      >
-        {label}
-      </ThemedText>
-      <ThemedText
-        style={{
-          fontFamily: Fonts.inter.bold,
-          fontSize: 14,
-          color: theme.text,
-        }}
-      >
-        {formatNaira(amount)}
-      </ThemedText>
-    </ThemedView>
-  );
-};
+function monthKey(value: string | null) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return `${date.getFullYear()}-${date.getMonth()}`;
+}
 
 export const EarningsTab = () => {
   const theme = useTheme();
-  const [welfareEntries, setWelfareEntries] = useState<WelfareWalletEntry[]>(
-    [],
+  const { wallet, loading } = useWallet();
+  const credits = wallet.entries.filter(
+    (entry) =>
+      entry.direction === "credit" &&
+      (entry.type === "welfare_reimbursement" ||
+        entry.type === "welfare_refund" ||
+        entry.type === "withdrawal_reversal"),
   );
-
-  useEffect(() => {
-    let active = true;
-    void $api.welfare
-      .wallet()
-      .then((res) => {
-        if (!active) return;
-        setWelfareEntries(parseWelfareWallet(res).entries);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
+  const now = new Date();
+  const thisMonth = `${now.getFullYear()}-${now.getMonth()}`;
+  const last = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const lastMonth = `${last.getFullYear()}-${last.getMonth()}`;
+  const sum = (rows: typeof credits) =>
+    rows.reduce((total, entry) => total + entry.amountKobo, 0);
+  const allTime = sum(credits);
+  const thisMonthTotal = sum(
+    credits.filter((entry) => monthKey(entry.createdAt) === thisMonth),
+  );
+  const lastMonthTotal = sum(
+    credits.filter((entry) => monthKey(entry.createdAt) === lastMonth),
+  );
 
   return (
     <ThemedView>
@@ -124,7 +63,7 @@ export const EarningsTab = () => {
           TOTAL EARNINGS
         </ThemedText>
         <ThemedText style={[styles.totalAmount, { color: theme.primary }]}>
-          {formatNaira(EARNINGS_SUMMARY.total)}
+          {formatKobo(allTime)}
         </ThemedText>
         <Line
           strokeWidth={1}
@@ -132,76 +71,59 @@ export const EarningsTab = () => {
           style={{ marginVertical: 16 }}
         />
         <ThemedView style={styles.statsRow}>
-          <StatColumn
-            label="This Month"
-            amount={EARNINGS_SUMMARY.thisMonth}
-            showDivider
-          />
-          <StatColumn
-            label="Last Month"
-            amount={EARNINGS_SUMMARY.lastMonth}
-            showDivider
-          />
-          <StatColumn label="All Time" amount={EARNINGS_SUMMARY.allTime} />
+          <StatColumn label="This Month" amount={formatKobo(thisMonthTotal)} />
+          <StatColumn label="Last Month" amount={formatKobo(lastMonthTotal)} />
+          <StatColumn label="All Time" amount={formatKobo(allTime)} />
         </ThemedView>
       </ThemedView>
 
       <Spacer height={16} />
-
-      <ThemedView style={styles.historyHeader}>
-        <ThemedText
-          style={{
-            fontFamily: Fonts.inter.semiBold,
-            fontSize: 16,
-          }}
-        >
-          Earning History
-        </ThemedText>
-        <Pressable onPress={() => {}}>
-          <ThemedText
-            type="smallBold"
-            style={{
-              color: theme.primary,
-              fontFamily: Fonts.inter.semiBold,
-              fontSize: 14,
-            }}
-          >
-            Filter
-          </ThemedText>
-        </Pressable>
-      </ThemedView>
-
+      <ThemedText
+        style={{
+          fontFamily: Fonts.inter.semiBold,
+          fontSize: 16,
+          paddingHorizontal: 20,
+        }}
+      >
+        Earning History
+      </ThemedText>
       <Spacer height={12} />
-
       <ThemedView style={styles.historyList}>
-        {welfareEntries.length
-          ? welfareEntries.map((entry) => (
-              <EarningHistoryCard
-                key={entry.bookingId}
-                title={entry.label}
-                subtitle="Eligible donor expenses"
-                date={
-                  entry.createdAt
-                    ? new Date(entry.createdAt).toLocaleString()
-                    : ""
-                }
-                amount={entry.amountKobo / 100}
-                status="Welfare reimbursement"
-              />
-            ))
-          : EARNING_HISTORY.map((item) => (
-              <EarningHistoryCard
-                key={item.id}
-                title={item.title}
-                subtitle={item.subtitle}
-                date={item.date}
-                amount={item.amount}
-              />
-            ))}
+        {loading ? <ActivityIndicator color={theme.primary} /> : null}
+        {!loading && credits.length === 0 ? (
+          <ThemedText style={{ color: theme.textSecondary }}>
+            Welfare reimbursements will show up here.
+          </ThemedText>
+        ) : null}
+        {credits.map((entry, index) => (
+          <EarningHistoryCard
+            key={`${entry.reference ?? "credit"}-${entry.createdAt ?? "na"}-${index}`}
+            title={entry.label}
+            subtitle={entry.status}
+            date={
+              entry.createdAt ? new Date(entry.createdAt).toLocaleString() : ""
+            }
+            amount={entry.amountKobo / 100}
+          />
+        ))}
       </ThemedView>
     </ThemedView>
   );
 };
+
+function StatColumn({ label, amount }: { label: string; amount: string }) {
+  const theme = useTheme();
+  return (
+    <ThemedView style={styles.statColumn}>
+      <ThemedText type="xSmall" style={{ color: theme.textSecondary, fontSize: 12 }}>
+        {label}
+      </ThemedText>
+      <ThemedText style={{ fontFamily: Fonts.inter.bold, fontSize: 14 }}>
+        {amount}
+      </ThemedText>
+    </ThemedView>
+  );
+}
 
 const styles = StyleSheet.create({
   summaryCard: {
@@ -229,12 +151,6 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     gap: 4,
-  },
-  historyHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 20,
   },
   historyList: {
     gap: 10,

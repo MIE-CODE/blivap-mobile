@@ -500,7 +500,78 @@ export function BookingsScreen() {
           style={{ flex: 1 }}
           data={past}
           keyExtractor={(donation) => donation.id}
-          renderItem={({ item }) => <RecentDonationCard donation={item} />}
+          renderItem={({ item }) => (
+            <ThemedView style={{ gap: 8 }}>
+              <RecentDonationCard donation={item} />
+              {item.status === "completed" ? (
+                <Pressable
+                  onPress={() => {
+                    Alert.alert("Rate this donation", "How was the meetup?", [
+                      { text: "Skip", style: "cancel" },
+                      ...[1, 2, 3, 4, 5].map((score) => ({
+                        text: `${score} star${score === 1 ? "" : "s"}`,
+                        onPress: () =>
+                          void $api.bookings
+                            .submitRating(item.id, { score })
+                            .then(() =>
+                              Toast.show({
+                                type: "success",
+                                text1: "Thanks for your rating.",
+                              }),
+                            )
+                            .catch((error) =>
+                              Toast.show({
+                                type: "error",
+                                text1: getErrorMessage(
+                                  error,
+                                  "Could not submit rating",
+                                ),
+                              }),
+                            ),
+                      })),
+                    ]);
+                  }}
+                >
+                  <ThemedText style={{ color: theme.primary }}>
+                    Rate donation
+                  </ThemedText>
+                </Pressable>
+              ) : null}
+              <Pressable
+                onPress={() =>
+                  Alert.alert("Report booking", "Send a trust and safety report?", [
+                    { text: "Cancel", style: "cancel" },
+                    {
+                      text: "Report",
+                      style: "destructive",
+                      onPress: () =>
+                        void $api.bookings
+                          .report(item.id, { reason: "Reported from mobile" })
+                          .then(() =>
+                            Toast.show({
+                              type: "success",
+                              text1: "Report submitted",
+                            }),
+                          )
+                          .catch((error) =>
+                            Toast.show({
+                              type: "error",
+                              text1: getErrorMessage(
+                                error,
+                                "Could not submit report",
+                              ),
+                            }),
+                          ),
+                    },
+                  ])
+                }
+              >
+                <ThemedText style={{ color: theme.textSecondary }}>
+                  Report
+                </ThemedText>
+              </Pressable>
+            </ThemedView>
+          )}
           ItemSeparatorComponent={() => <Spacer height={12} />}
           onEndReached={() => void loadMore()}
           onEndReachedThreshold={0.4}

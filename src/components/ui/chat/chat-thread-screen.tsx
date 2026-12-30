@@ -6,9 +6,11 @@ import { Fonts } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { ChatMessage, parseChatMessages } from "@/utils/meetups";
 import { Feather } from "@expo/vector-icons";
+import * as ImagePicker from "expo-image-picker";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -257,14 +259,22 @@ export function ChatThreadScreen({ bookingId, title }: ChatThreadScreenProps) {
                           ],
                     ]}
                   >
-                    <ThemedText
-                      style={{
-                        color: mine ? "#FFFFFF" : theme.text,
-                        fontSize: 13,
-                      }}
-                    >
-                      {message.text}
-                    </ThemedText>
+                    {message.mediaUrl ? (
+                      <Image
+                        source={{ uri: message.mediaUrl }}
+                        style={{ width: 180, height: 180, borderRadius: 10 }}
+                      />
+                    ) : null}
+                    {message.text ? (
+                      <ThemedText
+                        style={{
+                          color: mine ? "#FFFFFF" : theme.text,
+                          fontSize: 13,
+                        }}
+                      >
+                        {message.text}
+                      </ThemedText>
+                    ) : null}
                   </ThemedView>
                 );
               })
@@ -302,6 +312,33 @@ export function ChatThreadScreen({ bookingId, title }: ChatThreadScreenProps) {
             { borderColor: theme.hairline, backgroundColor: theme.card },
           ]}
         >
+          <Pressable
+            onPress={() => {
+              void (async () => {
+                const picked = await ImagePicker.launchImageLibraryAsync({
+                  mediaTypes: ["images"],
+                  quality: 0.8,
+                });
+                const asset = picked.assets?.[0];
+                if (!asset || !bookingId) return;
+                try {
+                  await $api.chat.uploadMedia(bookingId, {
+                    uri: asset.uri,
+                    name: asset.fileName ?? "chat.jpg",
+                    type: asset.mimeType ?? "image/jpeg",
+                  });
+                  await load();
+                } catch (error) {
+                  Toast.show({
+                    type: "error",
+                    text1: getErrorMessage(error, "Could not send that photo"),
+                  });
+                }
+              })();
+            }}
+          >
+            <Feather name="paperclip" size={18} color={theme.textSecondary} />
+          </Pressable>
           <TextInput
             value={draft}
             onChangeText={setDraft}
